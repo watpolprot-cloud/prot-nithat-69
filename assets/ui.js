@@ -138,7 +138,8 @@
   };
 
   /* ---------- ติดต่อระบบ ---------- */
-  UI.isDemo = !CFG.apiUrl;
+  UI.isSample = /\/staff(\.html)?$/.test(location.pathname) && /[?&]demo\b/.test(location.search);   // staff.html?demo = ดูหน้าเจ้าหน้าที่ด้วยข้อมูลสมมติ ไม่แตะใบสมัครจริง
+  UI.isDemo = !CFG.apiUrl || UI.isSample;
   function err(message, code) { var e = new Error(message); e.code = code; return e; }
   function withTimeout(p, ms) {
     return new Promise(function (ok, no) {

@@ -1,5 +1,5 @@
 /*
- * ทดสอบหน้าเว็บในโหมดทดลอง (ต้องมี Playwright)
+ * ทดสอบหน้าเว็บในโหมดทดลอง (ต้องมี Playwright) ชุดนี้แทน config.js ด้วยค่าทดลองเสมอ จึงไม่ส่งข้อมูลเข้า Google Sheet จริง
  * เปิดเซิร์ฟเวอร์ในโฟลเดอร์เว็บก่อน เช่น  python3 -m http.server 8810
  * แล้วรัน  node dev/ui-tests.js http://localhost:8810/
  */
@@ -8,6 +8,7 @@ const BASE = process.argv[2] || 'http://localhost:8810/', only = process.argv[3]
 let pass = 0; const fail = [];
 const ok = (c, m) => { if (c) pass++; else { fail.push(m); console.log('  ไม่ผ่าน:', m); } };
 const T = {};
+const conf = (p, api, review) => p.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.PROT_CONFIG={apiUrl:'${api}',review:${review},siteUrl:''}` }));
 const fits = async (p, w, m) => ok(await p.evaluate(() => document.documentElement.scrollWidth) <= w, w + ' ล้นจอที่ ' + m);   // เทียบกับความกว้างจอจริง เพราะมือถือขยาย innerWidth ตามเนื้อหา
 
 T['ทุกหน้าไม่ล้นจอและไม่มี error'] = async (open) => {
@@ -75,7 +76,7 @@ T['ปิดรับสมัคร'] = async (open) => {
 };
 
 T['เน็ตหลุดแล้วข้อมูลไม่หาย'] = async (open) => {
-  const p = await open({ width: 390, height: 844 }, true); await p.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.PROT_CONFIG={apiUrl:'https://example.invalid/exec',review:false,siteUrl:''}" }));
+  const p = await open({ width: 390, height: 844 }, true); await conf(p, 'https://example.invalid/exec', false);
   await p.route('https://example.invalid/**', r => r.abort());
   await p.goto(BASE + '#/events'); await p.waitForSelector('.card'); ok(await p.isHidden('#reviewBar'), 'ปิดโหมดตรวจแล้วไม่มีแถบเหลือง');
   await pick(p, ['drawing']); await school(p, 'ทดลองสี่', '0844444444'); await stu(p, 'drawing', 0, 'ด.ช.ภาพ สวยงาม ป.5'); await p.click('[data-coach]');
@@ -105,11 +106,24 @@ T['หน้าเจ้าหน้าที่'] = async (open) => {
   }));
 };
 
+T['ต่อระบบจริงแล้ว ช่วงตรวจ'] = async (open) => {
+  const api = async (p) => { await conf(p, 'https://example.invalid/exec', true); p.calls = 0; await p.route('https://example.invalid/**', r => { p.calls++; r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: false, error: 'รหัสเจ้าหน้าที่ไม่ถูกต้อง', code: 'auth' }) }); }); };
+  await Promise.all([[360, 740], [1366, 768]].map(async ([w, h]) => {
+    const p = await open({ width: w, height: h }, true); await api(p);
+    await pick(p, ['drawing']); ok(/ขึ้นต้นว่า “ทดสอบ”/.test(await p.textContent('#view')), 'บอกให้ใช้ชื่อทดสอบ'); await fits(p, w, 'ขั้นโรงเรียน ช่วงตรวจ');
+    ok(!/ไม่ส่งถึงโรงเรียน/.test(await p.textContent('#reviewBar')), 'แถบบนไม่บอกว่าเป็นการทดลอง');
+    await p.goto(BASE + 'staff.html'); await p.waitForSelector('.try a'); await p.fill('#code', 'ผิด'); await p.click('#f button'); await p.waitForSelector('.er'); ok(/รหัสเจ้าหน้าที่ไม่ถูกต้อง/.test(await p.textContent('.er')), 'รหัสผิดแจ้งข้อความจากระบบ'); await fits(p, w, 'staff เข้าใช้งาน');
+    const before = p.calls; await p.click('.try a'); await p.waitForFunction(() => { const d = document.querySelector('.s-sum dd'); return d && d.textContent === '6'; }); ok(p.calls === before, 'หน้าตัวอย่างไม่เรียกระบบจริง'); await fits(p, w, 'staff หน้าตัวอย่าง');
+    await p.reload(); await p.waitForSelector('.s-sum dd'); ok(await p.textContent('.s-sum dd') === '6', 'เปิดหน้าตัวอย่างซ้ำข้อมูลไม่เพิ่ม');
+    await p.click('[data-a="out"]'); await p.waitForSelector('#code'); ok(await p.$('.er') === null && await p.inputValue('#code') === '', 'ออกจากหน้าตัวอย่างแล้วไม่ส่งรหัสทดลองเข้าระบบจริง');
+  }));
+};
+
 (async () => {
   const b = await chromium.launch(), all = [];
   const open = (name) => async (viewport, quiet) => {
     const c = await b.newContext({ viewport, locale: 'th-TH', timezoneId: 'Asia/Bangkok', isMobile: viewport.width < 700, hasTouch: viewport.width < 700, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(); all.push(c); p.setDefaultTimeout(8000);
-    p.on('pageerror', e => ok(false, name + ' pageerror ' + e.message)); if (!quiet) p.on('console', m => { if (m.type() === 'error') ok(false, name + ' console ' + m.text()); }); return p;
+    p.on('pageerror', e => ok(false, name + ' pageerror ' + e.message)); if (!quiet) p.on('console', m => { if (m.type() === 'error') ok(false, name + ' console ' + m.text()); }); await conf(p, '', true); return p;
   };
   await Promise.all(Object.keys(T).filter(n => !only || n.indexOf(only) >= 0).map(async n => { try { await T[n](open(n)); console.log('จบ ' + n); } catch (e) { fail.push(n + ' : ' + e.message.split('\n')[0]); console.log('  ล้มเหลว:', n, e.message.split('\n').slice(0, 3).join(' ')); } }));
   await b.close(); console.log('รวมผ่าน ' + pass + ' ไม่ผ่าน ' + fail.length); process.exit(fail.length ? 1 : 0);

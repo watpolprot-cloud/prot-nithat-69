@@ -1,11 +1,11 @@
 /*
- * โหมดทดลอง ใช้เมื่อ config.js ยังไม่ได้ใส่ apiUrl
+ * โหมดทดลอง ใช้เมื่อ config.js ยังไม่ได้ใส่ apiUrl หรือเมื่อเปิด staff.html?demo
  * รันโค้ดหลังบ้านตัวจริง (apps-script/Code.gs) ในเบราว์เซอร์ และเก็บข้อมูลไว้ในเครื่องที่เปิดเท่านั้น
  */
 (function () {
   'use strict';
   if (!window.UI.isDemo) return;
-  var KEY = 'prot69.demo', ready;
+  var KEY = window.UI.isSample ? 'prot69.sample' : 'prot69.demo', ready;
   function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   function load() {
     return ready || (ready = Promise.all([fetch('apps-script/Code.gs').then(function (r) { if (!r.ok) throw new Error('load'); return r.text(); }), script('dev/gas-mock.js')]).then(function (x) {
@@ -17,7 +17,7 @@
       var keep = function () {
         try { localStorage.setItem(KEY, JSON.stringify(state, function (k, v) { var o = this[k]; return o instanceof Date ? { $date: o.getTime() } : v; })); } catch (e) { /* ไม่มีผล */ }
       };
-      if (fresh) { gs.setup(); state.sheets['ตั้งค่า'].forEach(function (r) { if (r[0] === 'รหัสเจ้าหน้าที่') r[1] = 'TEST69'; }); keep(); }
+      if (fresh) { gs.setup(); state.sheets['ตั้งค่า'].forEach(function (r) { if (r[0] === 'รหัสเจ้าหน้าที่') r[1] = 'TEST69'; if (window.UI.isSample && r[0] === 'ปิดรับสมัคร') r[1] = new Date(Date.now() + 3e10); }); keep(); }
       return { gs: gs, keep: keep };
     }));
   }

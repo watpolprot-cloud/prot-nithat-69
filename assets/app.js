@@ -369,6 +369,7 @@
     };
     frame(2, '<div class="panel"><h2>โรงเรียนและผู้ประสานงาน</h2><p>โรงเรียนพรตพิทยพยัตจะติดต่อกลับผ่านเบอร์โทรศัพท์ที่กรอกไว้ในหน้านี้</p>' +
       '<div class="fld"><label for="school">ชื่อโรงเรียน</label><input type="text" id="school" value="' + esc(F.school) + '" list="schoolList" placeholder="เช่น วัดลาดกระบัง" autocomplete="off" maxlength="100"><datalist id="schoolList">' + INFO.schools.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist><p class="help">พิมพ์ชื่อเต็ม ระบบใส่คำว่า “โรงเรียน” ให้เอง ชื่อนี้ใช้ออกเกียรติบัตร</p>' + errBox('school') + '</div><div id="quotaNote">' + quotaNote() + '</div>' +
+      (CFG.review && !UI.isDemo && !F.edit ? '<div class="note">' + ic('info') + '<p>ช่วงตรวจเว็บ ถ้าจะลองส่งใบสมัคร ให้ใช้ชื่อโรงเรียนขึ้นต้นว่า “ทดสอบ” เช่น ทดสอบวิชาการ ใบทดสอบจะถูกลบก่อนเปิดรับสมัครจริง</p></div>' : '') +
       P(0) + '<p class="help">เบอร์นี้ใช้คู่กับเลขที่ใบสมัคร เมื่อต้องการเปิดดูหรือแก้ไขภายหลัง</p>' +
       (two ? P(1) : '<button type="button" class="add" data-act="two" style="margin-top:20px">' + ic('plus') + 'เพิ่มผู้ประสานงานคนที่ 2</button>') + '</div>',
       '<button type="button" class="btn btn-line" data-step="1">' + ic('left') + 'ย้อนกลับ</button><button type="button" class="btn btn-plum" data-act="next">ถัดไป' + ic('right') + '</button>');

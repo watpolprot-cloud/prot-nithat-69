@@ -54,6 +54,8 @@
 .pf .reg td{height:8.500mm;vertical-align:middle}
 .pf .reg .ctr{text-align:center;padding-inline:1mm}
 .pf .reg tbody{break-inside:avoid;page-break-inside:avoid}
+.login .try{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.login .try a{font-weight:700;white-space:nowrap}
 @media (max-width:920px){
   .s-grid{grid-template-columns:minmax(0,1fr)}
   .s-list ul{grid-template-columns:repeat(2,minmax(0,1fr))}

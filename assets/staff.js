@@ -26,7 +26,7 @@
     main.innerHTML = '<div class="panel login"><h1 class="h1">สำหรับเจ้าหน้าที่</h1><p>ดูรายชื่อผู้สมัคร พิมพ์ใบลงทะเบียน และนำข้อมูลไปใช้ใน Excel</p>' +
       '<form id="f"><div class="fld"><label for="code">รหัสเจ้าหน้าที่</label><input type="password" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><p class="help">' +
       (UI.isDemo ? 'หน้านี้อยู่ในโหมดทดลอง ใช้รหัส TEST69' : 'ดูรหัสได้ที่แท็บ "ตั้งค่า" ใน Google Sheet รับสมัคร') + '</p><div id="er" role="alert">' + (msg ? '<p class="er">' + ic('alert') + esc(msg) + '</p>' : '') + '</div></div>' +
-      '<div class="acts"><button class="btn btn-plum" type="submit">เปิดข้อมูล</button></div></form></div>';
+      '<div class="acts"><button class="btn btn-plum" type="submit">เปิดข้อมูล</button></div></form>' + (UI.isDemo ? '' : '<p class="try">อยากดูก่อนว่าหน้านี้ใช้ทำอะไรได้ <a href="staff.html?demo">เปิดหน้าตัวอย่าง</a></p>') + '</div>';
     $('#code').focus();
     $('#f').addEventListener('submit', function (ev) {
       ev.preventDefault(); var v = UI.clean($('#code').value), b = $('#f button');
@@ -35,7 +35,7 @@
     });
   }
   function load() {
-    return UI.api('staff', { code: code }).then(function (r) { DATA = r; ses(code); render(); });
+    return UI.api('staff', { code: code }).then(function (r) { DATA = r; if (!UI.isSample) ses(code); render(); });
   }
 
   /* ---------- หน้าหลัก ---------- */
@@ -43,7 +43,7 @@
     var L = live(), people = 0, names = [];
     L.forEach(function (a) { a.events.forEach(function (x) { x.students.forEach(function (s) { people++; names.push(a.school + '|' + UI.clean(s.name)); }); }); });
     main.innerHTML = '<div class="s-head"><div><h1 class="h1">ใบสมัครแข่งขัน</h1><p>ข้อมูลเมื่อ ' + esc(UI.dateTime(DATA.at)) + '</p></div><div class="s-tools"><button type="button" class="btn btn-line btn-sm" data-a="reload">' + ic('refresh') + 'โหลดข้อมูลใหม่</button><button type="button" class="btn-text" data-a="out">ออกจากหน้านี้</button></div></div>' +
-      (UI.isDemo ? '<div class="note">' + ic('info') + '<div><p>โหมดทดลอง เห็นเฉพาะใบสมัครที่ลองกรอกในเครื่องนี้</p>' + (L.length < 3 ? '<p><button type="button" class="btn btn-line btn-sm" data-a="sample" style="margin-top:6px">ใส่ข้อมูลตัวอย่าง 6 โรงเรียน</button></p>' : '') + '</div></div>' : '') +
+      (UI.isSample ? '<div class="note">' + ic('info') + '<p>หน้าตัวอย่าง รายชื่อทั้งหมดเป็นชื่อสมมติ ลองกดได้ทุกปุ่ม ไม่กระทบใบสมัครจริง</p></div>' : UI.isDemo ? '<div class="note">' + ic('info') + '<div><p>โหมดทดลอง เห็นเฉพาะใบสมัครที่ลองกรอกในเครื่องนี้</p>' + (L.length < 3 ? '<p><button type="button" class="btn btn-line btn-sm" data-a="sample" style="margin-top:6px">ใส่ข้อมูลตัวอย่าง 6 โรงเรียน</button></p>' : '') + '</div></div>' : '') +
       '<dl class="s-sum"><div><dt>โรงเรียน</dt><dd>' + uniq(L.map(function (a) { return a.school; })) + '</dd></div><div><dt>ใบสมัคร</dt><dd>' + L.length + '</dd></div><div><dt>นักเรียน ไม่นับชื่อซ้ำ</dt><dd>' + uniq(names) + '</dd></div><div><dt>รายชื่อรวมทุกรายการ</dt><dd>' + people + '</dd></div></dl>' +
       '<div class="s-tabs" role="tablist"><button type="button" role="tab" data-tab="events" aria-selected="' + (tab === 'events') + '">แยกตามรายการแข่งขัน</button><button type="button" role="tab" data-tab="schools" aria-selected="' + (tab === 'schools') + '">แยกตามโรงเรียน</button></div><div id="body"></div>';
     body();
@@ -128,7 +128,7 @@
     if ((a = b.getAttribute('data-open'))) { open = open === a ? '' : a; rows(); $('[data-open="' + a + '"]').focus({ preventScroll: true }); return; }
     a = b.getAttribute('data-a'); if (!a) return;
     if (a === 'reload') { b.classList.add('busy'); load().then(function () { UI.toast('ข้อมูลล่าสุดแล้ว'); }, function (e) { b.classList.remove('busy'); UI.toast(e.message); }); }
-    else if (a === 'out') { ses(''); DATA = null; code = ''; login(); }
+    else if (a === 'out') { if (UI.isSample) { location.href = 'staff.html'; return; } ses(''); DATA = null; code = ''; login(); }
     else if (a === 'sample') { b.classList.add('busy'); window.PROT_DEMO.sample().then(load); }
     else if (a === 'print') window.PROT_PRINT.paper(sheet(EV[pick]));
     else if (a === 'printAll') { var L = D.events.filter(function (e) { return entries(e.id).length; }); if (L.length) window.PROT_PRINT.paper(L.map(sheet).join('')); else UI.toast('ยังไม่มีใบสมัคร'); }
@@ -140,6 +140,11 @@
   });
   document.addEventListener('input', function (ev) { if (ev.target.id === 'q') { q = ev.target.value; rows(); } });
 
+  if (UI.isSample) {
+    code = 'TEST69';
+    UI.api('staff', { code: code }).then(function (r) { return r.apps.length ? null : window.PROT_DEMO.sample(); }).then(load).catch(function () { main.innerHTML = '<div class="empty"><p>เปิดหน้าตัวอย่างไม่ได้ กรุณาโหลดหน้านี้ใหม่</p></div>'; });
+    return;
+  }
   code = ses();
   if (code) load().catch(function (e) { ses(''); login(e.message); }); else login();
 })();
