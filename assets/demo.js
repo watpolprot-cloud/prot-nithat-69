@@ -1,0 +1,49 @@
+/*
+ * โหมดทดลอง ใช้เมื่อ config.js ยังไม่ได้ใส่ apiUrl
+ * รันโค้ดหลังบ้านตัวจริง (apps-script/Code.gs) ในเบราว์เซอร์ และเก็บข้อมูลไว้ในเครื่องที่เปิดเท่านั้น
+ */
+(function () {
+  'use strict';
+  if (!window.UI.isDemo) return;
+  var KEY = 'prot69.demo', ready;
+  function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  function load() {
+    return ready || (ready = Promise.all([fetch('apps-script/Code.gs').then(function (r) { if (!r.ok) throw new Error('load'); return r.text(); }), script('dev/gas-mock.js')]).then(function (x) {
+      var state = null;
+      try { state = JSON.parse(localStorage.getItem(KEY), function (k, v) { return v && v.$date ? new Date(v.$date) : v; }); } catch (e) { state = null; }
+      var fresh = !state; state = state || {};
+      var env = window.makeGas(state), names = Object.keys(env).filter(function (k) { return k !== 'clearCache'; });
+      var gs = new Function(names.join(','), x[0] + '\nreturn { route_: route_, setup: setup };').apply(null, names.map(function (n) { return env[n]; }));
+      var keep = function () {
+        try { localStorage.setItem(KEY, JSON.stringify(state, function (k, v) { var o = this[k]; return o instanceof Date ? { $date: o.getTime() } : v; })); } catch (e) { /* ไม่มีผล */ }
+      };
+      if (fresh) { gs.setup(); state.sheets['ตั้งค่า'].forEach(function (r) { if (r[0] === 'รหัสเจ้าหน้าที่') r[1] = 'TEST69'; }); keep(); }
+      return { gs: gs, keep: keep };
+    }));
+  }
+  /* ข้อมูลตัวอย่างสำหรับดูหน้าเจ้าหน้าที่ ชื่อทั้งหมดเป็นชื่อสมมติ */
+  function sampleApps() {
+    var D = window.PROT_DATA, B = ['ก้องภพ', 'คุณากร', 'ธนกฤต', 'ปุณณวิช', 'ภูมิพัฒน์', 'อชิระ', 'ณัฐดนัย', 'ศุภกร'], G = ['ขวัญข้าว', 'ชนิดา', 'ณิชา', 'พิมพ์ชนก', 'รมิดา', 'ลลิตา', 'กัญญา', 'อิงฟ้า'], S = ['สมมติ', 'ตัวอย่าง', 'ทดลอง', 'จำลอง', 'สาธิต'], n = 0;
+    return [0, 1, 2, 3, 4, 5].map(function (k) {
+      var coach = ['นางสาวสมใจ', 'นายสมศักดิ์', 'นางสมพร', 'นายสมชาย', 'นางสาวสมหมาย', 'นางสมศรี'][k] + ' ตัวอย่าง';
+      return {
+        school: 'โรงเรียนตัวอย่าง ' + (k + 1), people: [{ name: coach, phone: '08000000' + (10 + k) }], agree: true, nonce: 'sample-' + k + '-' + Date.now(),
+        events: D.events.filter(function (e, i) { return (i * 5 + k * 3) % 7 < 4; }).map(function (e) {
+          var L = [], size = e.size * (e.type === 'team' ? 1 + k % 2 : Math.min(e.quota, 1 + (k + e.no) % 3));
+          for (var j = 0; j < size; j++) { var boy = e.sexes.length === 1 || n % 2 === 0; L.push({ sex: boy ? 'ด.ช.' : 'ด.ญ.', name: (boy ? B : G)[(n >> 1) % 8] + ' ' + S[(n + k) % 5], grade: e.grades[n % e.grades.length], track: '' }); n++; }
+          return { id: e.id, students: L, coaches: [coach] };
+        })
+      };
+    });
+  }
+  window.PROT_DEMO = {
+    sample: function () { return sampleApps().reduce(function (p, a) { return p.then(function () { return window.PROT_DEMO.call('submit', a); }).then(function (r) { if (!r.ok) throw new Error(r.error); }); }, Promise.resolve()); },
+    call: function (action, data) {
+      return load().then(function (x) {
+        return new Promise(function (ok) {
+          setTimeout(function () { var r = x.gs.route_(action, JSON.parse(JSON.stringify(data || {}))); x.keep(); ok(JSON.parse(JSON.stringify(r))); }, action === 'info' || action === 'quota' ? 60 : 500);
+        });
+      });
+    }
+  };
+})();
