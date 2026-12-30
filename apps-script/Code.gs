@@ -435,6 +435,7 @@ function clearTests() {
 function setup() {
   var ss = SpreadsheetApp.getActive(), made = {};
   ss.setSpreadsheetTimeZone('Asia/Bangkok');
+  ss.setSpreadsheetLocale('th_TH');          // พิมพ์วันที่แบบ วัน/เดือน/ปี ได้ถูกต้อง
   ['SET', 'EVENT', 'APP', 'STU', 'SUM', 'SCHOOL', 'LOG'].forEach(function (k) {
     var sh = ss.getSheetByName(TAB[k]);
     if (!sh) { sh = ss.insertSheet(TAB[k]); made[k] = true; }
