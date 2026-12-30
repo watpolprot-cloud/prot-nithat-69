@@ -11,7 +11,7 @@
  *
  * @OnlyCurrentDoc
  */
-var VERSION = '1.0.0';
+var VERSION = '1.0.1';
 var PREFIX = 'PN69-';
 var SITE = 'https://watpolprot-cloud.github.io/prot-nithat-69/';
 
@@ -136,9 +136,9 @@ function yes_(v) { return v === true || v === '' || v === undefined || /^(true|�
 /* ===================== โควตาต่อโรงเรียน ===================== */
 function schoolKey_(s) { return arabic_(s).toLowerCase().replace(/^\s*(โรงเรียน|ร\.\s*ร\.|รร\.?)/, '').replace(/[\s().,"'“”\-–]/g, ''); }
 
-function used_(school, except) {
+function used_(school, except, stu) {
   var k = schoolKey_(school), used = {}, seen = {}, apps = {}, n = 0;
-  table_('STU').rows.forEach(function (r) {
+  (stu || table_('STU')).rows.forEach(function (r) {
     var no = String(r['เลขที่ใบสมัคร']);
     if (!no || no === except || r['สถานะ'] === STATUS.CANCEL || schoolKey_(r['โรงเรียน']) !== k) return;
     var id = r['รหัสรายการ'], u = r['ทีม'] ? id + '|' + no + '|' + r['ทีม'] : id + '|' + (++n);
@@ -200,8 +200,8 @@ function validate_(d) {
   if (!list.length) throw no_('เลือกอย่างน้อย 1 รายการ', 'invalid');
   return { school: 'โรงเรียน' + school, people: people, list: list };
 }
-function checkQuota_(v, except, before) {
-  var u = used_(v.school, except), full = [];
+function checkQuota_(v, except, before, stu) {
+  var u = used_(v.school, except, stu), full = [];
   v.list.forEach(function (x) {
     var n = x.students.length / x.e.size, left = Math.max(0, x.e.quota - (u.used[x.e.id] || 0));
     if (n > left) full.push(x.e.name + ' ส่งได้อีก ' + left + (x.e.team ? ' ทีม' : ' คน'));
@@ -221,18 +221,18 @@ function submit_(d) {
   mustOpen_(settings_());
   var v = validate_(d), nonce = clean_(d.nonce, 40);
   return locked_(function () {
-    var t = table_('APP');
+    var t = table_('APP'), stu = table_('STU');
     var dup = nonce && t.rows.filter(function (r) { return r['รหัสการส่ง'] === nonce; })[0];
-    if (dup) return { app: readApp_(dup['เลขที่ใบสมัคร']) };
-    checkQuota_(v, '');
+    if (dup) return { app: readApp_(dup['เลขที่ใบสมัคร'], t, stu) };
+    checkQuota_(v, '', null, stu);
     var P = PropertiesService.getScriptProperties(), max = Number(P.getProperty('seq')) || 0;
     t.rows.forEach(function (r) { var m = String(r['เลขที่ใบสมัคร']).match(/(\d+)$/); if (m) max = Math.max(max, +m[1]); });
     var no = PREFIX + ('00' + (max + 1)).slice(-Math.max(3, String(max + 1).length)), at = now_();
     P.setProperty('seq', String(max + 1));
     append_(t, [appRow_(no, v, { 'วันเวลาที่ส่ง': at, 'แก้ไขล่าสุด': at, 'สถานะ': STATUS.NEW, 'แก้ไขครั้งที่': 0, 'รหัสการส่ง': nonce })]);
-    append_(table_('STU'), stuRows_(no, v, STATUS.NEW));
+    append_(stu, stuRows_(no, v, STATUS.NEW));
     log_('ส่งใบสมัคร', no, v.list.length + ' รายการ');
-    return { app: readApp_(no) };
+    return { app: readApp_(no, t, stu) };
   });
 }
 
@@ -261,7 +261,7 @@ function stuRows_(no, v, status) {
   return out;
 }
 
-/** ใบสมัครอ่านจากแถวในชีตเสมอ ถ้าเจ้าหน้าที่แก้ตัวสะกดในชีต เว็บจะแสดงตามที่แก้ */
+/** ใบสมัครอ่านจากแถวในชีตเสมอ ถ้าเจ้าหน้าที่แก้ตัวสะกดในชีต เว็บจะแสดงตามที่แก้ (ส่ง app, stu ที่อ่านไว้แล้วมาด้วยได้ จะได้ไม่ต้องอ่านซ้ำ) */
 function readApp_(no, app, stu) {
   app = app || table_('APP'); stu = stu || table_('STU');
   var a = app.rows.filter(function (r) { return r['เลขที่ใบสมัคร'] === no; })[0];
@@ -312,19 +312,19 @@ function update_(d) {
   var v = validate_(d), nonce = clean_(d.nonce, 40);
   return locked_(function () {
     var a = auth_(d), rev = Number(a.row['แก้ไขครั้งที่']) || 0;
-    if (nonce && a.row['รหัสการส่ง'] === nonce) return { app: readApp_(a.no) };          // ส่งซ้ำเพราะเน็ตหลุด
+    if (nonce && a.row['รหัสการส่ง'] === nonce) return { app: readApp_(a.no, a.table) };          // ส่งซ้ำเพราะเน็ตหลุด
     if (a.row['สถานะ'] === STATUS.CANCEL) throw no_('ใบสมัครนี้ถูกยกเลิกแล้ว กรุณาติดต่อเจ้าหน้าที่', 'closed');
     if (Number(d.rev) !== rev) throw no_('ใบสมัครนี้ถูกแก้ไขจากเครื่องอื่นแล้ว กรุณาเปิดใบสมัครใหม่อีกครั้งก่อนแก้ไข', 'conflict');
     var stu = table_('STU'), mine = stu.rows.filter(function (r) { return r['เลขที่ใบสมัคร'] === a.no; }), before = {};
     mine.forEach(function (r) { before[r['รหัสรายการ']] = 1; });
-    checkQuota_(v, a.no, before);
+    checkQuota_(v, a.no, before, stu);
     write_(a.table, a.row, appRow_(a.no, v, { 'แก้ไขล่าสุด': now_(), 'แก้ไขครั้งที่': rev + 1, 'รหัสการส่ง': nonce }));
     var next = stuRows_(a.no, v, a.row['สถานะ'] || STATUS.NEW), extra = next.slice(mine.length);
     mine.forEach(function (r, i) { if (next[i]) write_(stu, r, next[i]); });                // ทับแถวเดิม เพื่อไม่ให้คอลัมน์ที่เจ้าหน้าที่เพิ่มเองหาย
-    mine.slice(next.length).map(function (r) { return r._row; }).sort(function (x, y) { return y - x; }).forEach(function (n) { stu.sh.deleteRow(n); });
-    if (extra.length) append_(table_('STU'), extra);
+    mine.slice(next.length).sort(function (x, y) { return y._row - x._row; }).forEach(function (r) { stu.sh.deleteRow(r._row); stu.rows.splice(stu.rows.indexOf(r), 1); });
+    append_(stu, extra);
     log_('แก้ไขใบสมัคร', a.no, 'ครั้งที่ ' + (rev + 1));
-    return { app: readApp_(a.no) };
+    return { app: readApp_(a.no, a.table, stu) };
   });
 }
 
@@ -341,7 +341,7 @@ function track_(d) {
     if (!r) throw no_('ไม่พบผู้แข่งขันขับร้องเพลงสากลในใบสมัครนี้', 'invalid');
     write_(stu, r, { 'ลิงก์ Backing Track': url });
     log_('ส่งลิงก์ Backing Track', a.no, 'คนที่ ' + (Number(d.index) + 1));
-    return { app: readApp_(a.no) };
+    return { app: readApp_(a.no, a.table, stu) };
   });
 }
 
@@ -376,17 +376,21 @@ function table_(key) {
 function safe_(v) { return typeof v === 'string' && /^[=+@]|^-./.test(v) ? "'" + v : v; }        // กันข้อความที่ขึ้นต้นเหมือนสูตร
 function append_(t, list) {
   if (!list.length) return;
-  var short = t.sh.getLastRow() + list.length - t.sh.getMaxRows();
-  if (short > 0) t.sh.insertRowsAfter(t.sh.getMaxRows(), short + 200);
-  t.sh.getRange(t.sh.getLastRow() + 1, 1, list.length, t.head.length).setValues(list.map(function (o) { return t.head.map(function (h) { return o[h] === undefined ? '' : safe_(o[h]); }); }));
+  var at = t.sh.getLastRow() + 1, max = t.sh.getMaxRows(), short = at - 1 + list.length - max;
+  if (short > 0) t.sh.insertRowsAfter(max, short + 200);
+  t.sh.getRange(at, 1, list.length, t.head.length).setValues(list.map(function (o) { return t.head.map(function (h) { return o[h] === undefined ? '' : safe_(o[h]); }); }));
+  list.forEach(function (o, i) { o._row = at + i; t.rows.push(o); });
 }
 /* เขียนทับเฉพาะช่วงคอลัมน์ของระบบ คอลัมน์ที่เจ้าหน้าที่เพิ่มต่อท้ายไม่ถูกแตะ */
 function write_(t, row, o) {
   var at = t.head.map(function (h, i) { return h && o[h] !== undefined ? i : -1; }).filter(function (i) { return i >= 0; }), a = at[0], b = at[at.length - 1];
   var line = t.head.slice(a, b + 1).map(function (h) { var v = o[h] === undefined ? row[h] : o[h]; return v === undefined ? '' : /^เบอร์โทร/.test(h) && v !== '' && String(v).charAt(0) !== "'" ? "'" + v : safe_(v); });
   t.sh.getRange(row._row, a + 1, 1, line.length).setValues([line]);
+  for (var k in o) row[k] = o[k];
 }
-function log_(what, no, detail) { append_(table_('LOG'), [{ 'วันเวลา': now_(), 'การทำงาน': what, 'เลขที่ใบสมัคร': no, 'รายละเอียด': detail }]); }
+function log_(what, no, detail) {          // บันทึกไม่ได้ต้องไม่ทำให้การส่งใบสมัครล้ม
+  try { SpreadsheetApp.getActive().getSheetByName(TAB.LOG).appendRow([now_(), what, no, detail]); } catch (x) { console.error(String(x)); }
+}
 
 /* ===================== เมนูและการติดตั้ง ===================== */
 function onOpen() {
@@ -483,21 +487,22 @@ function setup() {
   }
   if (made.SCHOOL) { var sc = ss.getSheetByName(TAB.SCHOOL); widths_(sc, [320, 300]); sc.getRange(1, 1).setNote('ใส่ชื่อโรงเรียนในเขตพื้นที่บริการ แล้วเว็บจะแนะนำชื่อขณะพิมพ์ ช่วยให้สะกดตรงกัน'); }
   if (made.LOG) { var lg = ss.getSheetByName(TAB.LOG); lg.getRange(2, 1, lg.getMaxRows() - 1, 1).setNumberFormat('d/m/yyyy hh:mm'); widths_(lg, [130, 190, 120, 260]); }
-  if (made.SUM) summary_(ss.getSheetByName(TAB.SUM));
+  summary_(ss.getSheetByName(TAB.SUM));      // มีแต่สูตร เขียนใหม่ได้ทุกครั้ง
   ss.getSheets().forEach(function (sh) { if (/^(Sheet1|ชีต1|แผ่น1)$/.test(sh.getName()) && sh.getLastRow() === 0) ss.deleteSheet(sh); });
   CacheService.getScriptCache().remove('info');
 }
 
+/* COUNTUNIQUE นับ #N/A ของ FILTER ที่ไม่พบแถวเป็น 1 จึงต้องดูจำนวนนักเรียนก่อน */
 function summary_(sh) {
   var S = "'" + TAB.STU + "'!", n = EVENTS.length, h = 4;
   sh.getRange(1, 1).setValue('สรุปการสมัครแข่งขัน พรตนิทรรศ 69').setFontSize(16).setFontWeight('bold').setFontColor('#3a1d5c');
-  sh.getRange(2, 1, 1, 6).setValues([['ใบสมัคร', "=COUNTIFS('" + TAB.APP + "'!A2:A,\"PN*\",'" + TAB.APP + "'!L2:L,\"<>" + STATUS.CANCEL + '")', 'โรงเรียน', "=IFERROR(COUNTUNIQUE(FILTER(" + S + 'B2:B,' + S + 'A2:A<>"",' + S + 'N2:N<>"' + STATUS.CANCEL + '")),0)', 'นักเรียน (นับซ้ำข้ามรายการ)', '=COUNTIFS(' + S + 'A2:A,"PN*",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")']]);
+  sh.getRange(2, 1, 1, 6).setValues([['ใบสมัคร', "=COUNTIFS('" + TAB.APP + "'!A2:A,\"PN*\",'" + TAB.APP + "'!L2:L,\"<>" + STATUS.CANCEL + '")', 'โรงเรียน', '=IF(F2=0,0,COUNTUNIQUE(FILTER(' + S + 'B2:B,' + S + 'A2:A<>"",' + S + 'N2:N<>"' + STATUS.CANCEL + '")))', 'นักเรียน (นับซ้ำข้ามรายการ)', '=COUNTIFS(' + S + 'A2:A,"PN*",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")']]);
   sh.getRange(h, 1, 1, 6).setValues([['ลำดับ', 'รายการ', 'จำนวนโรงเรียน', 'จำนวนนักเรียน', 'จำนวนทีม', 'ครูผู้ประสานงาน']]);
   head_(sh, 6, h);
   sh.getRange(h + 1, 1, n, 6).setValues(EVENTS.map(function (e, i) {
-    var f = S + 'C2:C="' + e[0] + '",' + S + 'N2:N<>"' + STATUS.CANCEL + '"';
-    return [i + 1, e[2], '=IFERROR(COUNTUNIQUE(FILTER(' + S + 'B2:B,' + f + ')),0)', '=COUNTIFS(' + S + 'C2:C,"' + e[0] + '",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")',
-      e[3] === 'ทีม' ? '=IFERROR(COUNTUNIQUE(FILTER(' + S + 'A2:A&"-"&' + S + 'E2:E,' + f + ')),0)' : '', "='" + TAB.EVENT + "'!L" + (i + 2)];
+    var f = S + 'C2:C="' + e[0] + '",' + S + 'N2:N<>"' + STATUS.CANCEL + '"', some = '=IF(D' + (h + 1 + i) + '=0,0,COUNTUNIQUE(FILTER(' + S;
+    return [i + 1, e[2], some + 'B2:B,' + f + ')))', '=COUNTIFS(' + S + 'C2:C,"' + e[0] + '",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")',
+      e[3] === 'ทีม' ? some + 'A2:A&"-"&' + S + 'E2:E,' + f + ')))' : '', "='" + TAB.EVENT + "'!L" + (i + 2)];
   }));
   widths_(sh, [90, 260, 130, 190, 200, 230]);
 }

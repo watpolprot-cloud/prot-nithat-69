@@ -89,8 +89,8 @@
       return '<li' + (main ? ' class="main"' : '') + '><p class="d"><b>' + x.d + '</b><span>' + x.ms + ' ' + x.y + '</span></p><div><h3>' + h + '</h3><p>' + p + '</p></div></li>';
     };
     $('#dates').innerHTML =
-      d(INFO.closeAt, 'วันสุดท้ายของการรับสมัคร', 'วัน' + UI.dateParts(INFO.closeAt).day + ' ส่งและแก้ไขใบสมัครได้ถึง ' + UI.clock(INFO.closeAt)) +
-      d(INFO.trackCloseAt, 'ส่งลิงก์ Backing Track', 'วัน' + UI.dateParts(INFO.trackCloseAt).day + ' เฉพาะรายการขับร้องเพลงสากล') +
+      d(INFO.closeAt, 'วันสุดท้ายของการรับสมัคร', 'วัน' + UI.dateParts(INFO.closeAt).day + ' ส่งและแก้ไขได้ถึง ' + UI.clock(INFO.closeAt)) +
+      d(INFO.trackCloseAt, 'ส่งลิงก์ Backing Track', 'วัน' + UI.dateParts(INFO.trackCloseAt).day + ' เฉพาะขับร้องเพลงสากล') +
       d(D.eventDate, 'วันแข่งขัน', 'วัน' + UI.dateParts(D.eventDate).day + ' ณ โรงเรียนพรตพิทยพยัต', true);
 
     $('#placeTable tbody').innerHTML = D.events.map(function (e) {
@@ -524,7 +524,7 @@
     var a = toApp(), act = F.edit ? 'update' : 'submit';
     a.nonce = F.nonce;
     if (F.edit) { a.no = F.edit.no; a.rev = F.edit.rev; a.phone = F.edit.phone; }
-    btn.classList.add('busy'); btn.disabled = true; $('#sendErr').innerHTML = '';
+    btn.classList.add('busy'); btn.disabled = true; $('#sendErr').innerHTML = '<p class="help" role="status">กำลังส่งข้อมูล ใช้เวลาไม่เกิน 10 วินาที กรุณาอย่าปิดหน้านี้</p>';
     UI.api(act, a).then(function (r) {
       var editing = !!F.edit;
       LAST = { app: r.app, phone: a.people[0].phone, edited: editing };

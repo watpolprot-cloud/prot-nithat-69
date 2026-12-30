@@ -16,6 +16,7 @@
         getLastRow: function () { for (var i = d.length; i > 0; i--) if (d[i - 1].some(function (v) { return v !== ''; })) return i; return 0; },
         getLastColumn: function () { return d.reduce(function (m, r) { return Math.max(m, r.length); }, 0); },
         getMaxRows: function () { return Math.max(1000, d.length); },
+        appendRow: function (row) { S.getRange(S.getLastRow() + 1, 1, 1, row.length).setValues([row]); return S; },
         deleteRow: function (n) { d.splice(n - 1, 1); return S; },
         getDataRange: function () { return S.getRange(1, 1, Math.max(1, S.getLastRow()), Math.max(1, S.getLastColumn())); },
         getRange: function (r, c, nr, nc) {
