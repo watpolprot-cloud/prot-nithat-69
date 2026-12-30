@@ -44,7 +44,7 @@
     });
     var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var env = {
-      SpreadsheetApp: { getActive: function () { return ss; }, flush: function () {}, newDataValidation: function () { return chain({}); }, getUi: function () { return chain({ alert: function (m) { env._alert = m; } }); } },
+      SpreadsheetApp: { getActive: function () { return ss; }, flush: function () {}, newDataValidation: function () { return chain({}); }, getUi: function () { return chain({ ButtonSet: { OK_CANCEL: 'OC' }, Button: { OK: 'OK', CANCEL: 'NO' }, alert: function (a, b) { env._alert = b ? a + '\n' + b : a; (env._alerts = env._alerts || []).push(env._alert); return env._answer; } }); } },
       LockService: { getScriptLock: function () { return { tryLock: function () { return !env._busy; }, releaseLock: function () {} }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return k in cache ? cache[k] : null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in props ? props[k] : null; }, setProperty: function (k, v) { props[k] = String(v); }, deleteProperty: function (k) { delete props[k]; } }; } },

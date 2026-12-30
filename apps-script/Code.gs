@@ -11,7 +11,7 @@
  *
  * @OnlyCurrentDoc
  */
-var VERSION = '1.0.1';
+var VERSION = '1.0.2';
 var PREFIX = 'PN69-';
 var SITE = 'https://watpolprot-cloud.github.io/prot-nithat-69/';
 
@@ -397,7 +397,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('พรตนิทรรศ 69')
     .addItem('ดูลิงก์เว็บและรหัสเจ้าหน้าที่', 'showLinks')
     .addSeparator()
-    .addItem('ลบใบสมัครทดสอบ (โรงเรียนทดสอบ)', 'clearTests')
+    .addItem('ลบใบสมัครทดสอบ (โรงเรียนทดสอบ)', 'askClearTests')
     .addItem('ติดตั้งหรือซ่อมแท็บ', 'setup')
     .addToUi();
 }
@@ -419,14 +419,22 @@ function onEdit(e) {
   s.rows.forEach(function (r) { if (m[r['เลขที่ใบสมัคร']] !== undefined) s.sh.getRange(r._row, sc).setValue(m[r['เลขที่ใบสมัคร']]); });
 }
 
-/** ลบเฉพาะใบสมัครที่ชื่อโรงเรียนขึ้นต้นด้วย "โรงเรียนทดสอบ" */
+/** ลบเฉพาะใบสมัครที่ชื่อโรงเรียนขึ้นต้นด้วย "โรงเรียนทดสอบ" (เมนูจะบอกรายชื่อก่อนลบ) */
+function isTest_(r) { return /^โรงเรียนทดสอบ/.test(String(r['โรงเรียน'])); }
+function askClearTests() {
+  var ui = SpreadsheetApp.getUi(), L = table_('APP').rows.filter(isTest_);
+  if (!L.length) { ui.alert('ไม่มีใบสมัครทดสอบในชีตนี้'); return; }
+  var list = L.slice(0, 15).map(function (r) { return r['เลขที่ใบสมัคร'] + '  ' + r['โรงเรียน']; }).join('\n') + (L.length > 15 ? '\nและอีก ' + (L.length - 15) + ' ใบ' : '');
+  if (ui.alert('ลบใบสมัครทดสอบ ' + L.length + ' ใบ', list + '\n\nใบสมัครของโรงเรียนอื่นไม่ถูกลบ', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  ui.alert('ลบใบสมัครทดสอบแล้ว ' + clearTests() + ' ใบ');
+}
 function clearTests() {
   var no = {}, n = 0;
   ['APP', 'STU'].forEach(function (k) {
-    table_(k).rows.slice().reverse().forEach(function (r) {
-      if (!/^โรงเรียนทดสอบ/.test(String(r['โรงเรียน']))) return;
+    var t = table_(k);
+    t.rows.filter(isTest_).reverse().forEach(function (r) {
       no[r['เลขที่ใบสมัคร']] = 1; if (k === 'APP') n++;
-      table_(k).sh.deleteRow(r._row);
+      t.sh.deleteRow(r._row);
     });
   });
   var log = table_('LOG');

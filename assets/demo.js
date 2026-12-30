@@ -41,7 +41,7 @@
     call: function (action, data) {
       return load().then(function (x) {
         return new Promise(function (ok) {
-          setTimeout(function () { var r = x.gs.route_(action, JSON.parse(JSON.stringify(data || {}))); x.keep(); ok(JSON.parse(JSON.stringify(r))); }, action === 'info' || action === 'quota' ? 60 : 500);
+          setTimeout(function () { var r = x.gs.route_(action, JSON.parse(JSON.stringify(data || {}))); x.keep(); ok(JSON.parse(JSON.stringify(r))); }, window.UI.isSample ? 0 : action === 'info' || action === 'quota' ? 60 : 500);
         });
       });
     }

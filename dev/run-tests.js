@@ -7,7 +7,7 @@ global.window = {}; eval(fs.readFileSync(path.join(root, 'assets/data.js'), 'utf
 
 function boot(now) {
   const state = {}, env = makeGas(state), names = Object.keys(env);
-  const g = new Function(...names, '__now', 'console', code + '\nnow_ = function () { return new Date(__now.t); };\nreturn { route_, setup, doGet, doPost, onEdit, clearTests, EVENTS, date_, iso_, schoolKey_, summary_ };')(...names.map(n => env[n]), now, { error: m => { boot.err = m; } });
+  const g = new Function(...names, '__now', 'console', code + '\nnow_ = function () { return new Date(__now.t); };\nreturn { route_, setup, doGet, doPost, onEdit, clearTests, askClearTests, EVENTS, date_, iso_, schoolKey_, summary_ };')(...names.map(n => env[n]), now, { error: m => { boot.err = m; } });
   g.setup();
   const tab = n => { const [h, ...r] = state.sheets[n]; return r.map(x => Object.fromEntries(h.map((k, i) => [k, x[i] === undefined ? '' : x[i]]))); };
   return { g, env, state, tab, call: (a, d) => JSON.parse(g.doPost({ postData: { contents: JSON.stringify({ action: a, data: d }) } }).text), code: tab('ตั้งค่า').find(r => r['รายการ'] === 'รหัสเจ้าหน้าที่')['ค่า'] };
@@ -119,7 +119,11 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   ok(A.call('staff', { code: 'x' }).code === 'auth', 'รหัสผิด'); const s = A.call('staff', { code: A.code.toLowerCase() }); ok(s.ok && s.apps.length === 2 && s.apps[1].school === 'โรงเรียนวัดจริง', 'เจ้าหน้าที่เห็นทุกใบ', s);
   for (let i = 0; i < 9; i++) A.call('login', { no: 'PN69-002', phone: '0800000000' }); ok(/10 นาที/.test(A.call('login', { no: 'PN69-002', phone: '0812345678' }).error), 'เดาเบอร์หลายครั้งถูกพัก');
   ok(A.g.clearTests() === 1 && A.tab('ใบสมัคร').length === 1 && A.tab('ผู้แข่งขัน').length === 1 && A.tab('ใบสมัคร')[0]['โรงเรียน'] === 'โรงเรียนวัดจริง', 'ลบเฉพาะโรงเรียนทดสอบ');
-  ok(A.call('submit', app()).app.no === 'PN69-003', 'เลขที่ไม่ย้อนกลับ'); A.env._busy = true; ok(A.call('submit', app()).code === 'busy', 'ระบบไม่ว่าง'); A.env._busy = false;
+  A.g.askClearTests(); ok(A.env._alert === 'ไม่มีใบสมัครทดสอบในชีตนี้' && A.tab('ใบสมัคร').length === 1, 'เมนูลบ: ไม่มีใบทดสอบ', A.env._alert);
+  ok(A.call('submit', app()).app.no === 'PN69-003', 'เลขที่ไม่ย้อนกลับ');
+  A.env._answer = 'NO'; A.env._alerts = []; A.g.askClearTests(); ok(A.env._alerts.length === 1 && /ลบใบสมัครทดสอบ 1 ใบ/.test(A.env._alert) && /PN69-003  โรงเรียนทดสอบหนึ่ง/.test(A.env._alert) && !/วัดจริง/.test(A.env._alert) && A.tab('ใบสมัคร').length === 2, 'เมนูลบ: กดยกเลิกแล้วไม่ลบ', A.env._alerts);
+  A.env._answer = 'OK'; A.env._alerts = []; A.g.askClearTests(); ok(A.env._alerts[1] === 'ลบใบสมัครทดสอบแล้ว 1 ใบ' && A.tab('ใบสมัคร').length === 1 && A.tab('ใบสมัคร')[0]['โรงเรียน'] === 'โรงเรียนวัดจริง' && A.tab('บันทึกการใช้งาน').every(r => r['เลขที่ใบสมัคร'] !== 'PN69-003'), 'เมนูลบ: กดตกลงแล้วลบเฉพาะใบทดสอบ', A.env._alerts);
+  A.env._busy = true; ok(A.call('submit', app()).code === 'busy', 'ระบบไม่ว่าง'); A.env._busy = false;
   const before = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === before, 'ติดตั้งซ้ำไม่ทับข้อมูล');
 }
 console.log(`ผ่าน ${pass} ข้อ ไม่ผ่าน ${fail} ข้อ`); if (boot.err) console.log('ERR', boot.err); process.exit(fail ? 1 : 0);
