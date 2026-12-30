@@ -12,7 +12,7 @@
  *
  * @OnlyCurrentDoc
  */
-var VERSION = '1.2.0';
+var VERSION = '1.2.1';
 var PREFIX = 'PN69-';
 var SITE = 'https://watpolprot-cloud.github.io/prot-nithat-69/';
 

@@ -152,6 +152,7 @@ function mailText_(app, m, E) {
 function mailHtml_(app, m, E) {
   var font = "font-family:'Sarabun','Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif;", p = function (t, more) { return '<p style="margin:0;' + (more || '') + '">' + t + '</p>'; };
   var one = function (t) { return '<span style="display:inline-block">' + h_(t) + '</span>'; };          // ไม่ตัดบรรทัดกลางชื่อ
+  var keep = function (t) { return h_(t).replace(/(\d+) ([ก-ฮเ]\S*) (25\d\d)/g, '$1&nbsp;$2&nbsp;$3').replace(/เวลา (\S+) น\./g, 'เวลา&nbsp;$1&nbsp;น.').replace(/ตามเบอร์ข้างต้น|ตรวจสอบใบสมัคร|ผู้สมัคร/g, '<span style="white-space:nowrap">$&</span>'); };   // ไม่ตัดกลางวันที่ เวลา และคำ
   var events = app.events.map(function (x) {
     var last = 0;
     return '<tr><td style="padding:14px 0;border-top:1px solid #e3dbea">' + p(h_(E[x.id].name), 'font-size:17px;font-weight:bold;color:#3a1d5c') +
@@ -165,16 +166,16 @@ function mailHtml_(app, m, E) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#efe9f4"><tr><td align="center" style="padding:16px 8px 28px">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;' + font + 'font-size:16px;line-height:1.6;color:#221433">' +
     '<tr><td bgcolor="#2a1245" style="color:#ffffff;font-size:22px;font-weight:bold"><a href="' + SITE + '" style="color:#ffffff;text-decoration:none"><img src="' + SITE + 'assets/img/mail.jpg" width="600" alt="พรตนิทรรศ 69 เปิดบ้านวิชาการ โรงเรียนพรตพิทยพยัต" style="display:block;width:100%;height:auto;border:0"></a></td></tr>' +
-    '<tr><td style="padding:24px 24px 0">' + '<h1 style="margin:0 0 12px;font-size:25px;line-height:1.35;color:#3a1d5c">' + m.title + '</h1>' + p('เรียน ' + m.dear.map(one).join(' และ')) + p(h_(m.lead), 'padding-top:4px') + '</td></tr>' +
+    '<tr><td style="padding:24px 24px 0">' + '<h1 style="margin:0 0 12px;font-size:25px;line-height:1.35;color:#3a1d5c">' + m.title + '</h1>' + p('เรียน ' + m.dear.map(one).join(' และ')) + p(keep(m.lead), 'padding-top:4px') + '</td></tr>' +
     '<tr><td style="padding:18px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff3d1"><tr><td align="center" style="padding:18px 16px 20px">' +
     p('เลขที่ใบสมัคร', 'font-size:15px;color:#5f5370') + p(app.no, 'font-size:38px;line-height:1.25;font-weight:bold;color:#3a1d5c') + p('ใช้คู่กับเบอร์โทรศัพท์ผู้ประสานงาน <b style="white-space:nowrap">' + h_(m.phones).replace(' หรือ ', '</b> หรือ <b style="white-space:nowrap">') + '</b>') +
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:14px auto 0"><tr><td bgcolor="#3a1d5c" style="border-radius:8px"><a href="' + m.link + '" style="display:inline-block;padding:12px 24px;' + font + 'font-size:17px;font-weight:bold;color:#ffffff;text-decoration:none">เปิดดูหรือแก้ไขใบสมัคร</a></td></tr></table>' +
     (m.until ? p(m.until.map(one).join(' '), 'padding-top:10px;font-size:15px;color:#5f5370') : '') + '</td></tr></table></td></tr>' +
     '<tr><td style="padding:16px 24px 0">' + p(m.file) + '</td></tr>' +
-    (m.track ? '<tr><td style="padding:14px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbe3cf"><tr><td style="padding:12px 16px">' + p(m.track) + '</td></tr></table></td></tr>' : '') +
+    (m.track ? '<tr><td style="padding:14px 24px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbe3cf"><tr><td style="padding:12px 16px">' + p(keep(m.track)) + '</td></tr></table></td></tr>' : '') +
     '<tr><td style="padding:22px 24px 0"><h2 style="margin:0 0 10px;font-size:20px;line-height:1.4;color:#3a1d5c">รายการที่สมัคร ' + app.events.length + ' รายการ</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + events + '</table></td></tr>' +
     '<tr><td style="padding:8px 24px 0"><h2 style="margin:0;font-size:20px;line-height:1.4;color:#3a1d5c">วันแข่งขัน</h2>' + p(m.day.map(one).join(' ')) + p('<a href="' + SITE + '#/schedule" style="color:#6b2bb0">ดูสถานที่และเวลาของแต่ละรายการ</a>') + '</td></tr>' +
-    '<tr><td style="padding:24px 24px 0">&nbsp;</td></tr><tr><td bgcolor="#f7f4ee" style="padding:16px 24px 20px">' + p('<b>' + m.sign + '</b>') + p('โทร ' + h_(m.phone)) + p(m.auto, 'padding-top:6px;font-size:14px;color:#5f5370') + '</td></tr>' +
+    '<tr><td style="padding:24px 24px 0">&nbsp;</td></tr><tr><td bgcolor="#f7f4ee" style="padding:16px 24px 20px">' + p('<b>' + m.sign + '</b>') + p('โทร ' + h_(m.phone)) + p(keep(m.auto), 'padding-top:6px;font-size:14px;color:#5f5370') + '</td></tr>' +
     '</table></td></tr></table></body></html>';
 }
 
