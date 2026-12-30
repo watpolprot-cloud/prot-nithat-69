@@ -36,6 +36,7 @@
     music: '<path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>',
     lock: '<rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
     refresh: '<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 4v4h-4"/>',
+    mail: '<rect x="3" y="5.500" width="18" height="13.500" rx="2.500"/><path d="M3.800 7.500l8.200 6 8.200-6"/>',
     list: '<path d="M8.500 6.500h11M8.500 12h11M8.500 17.500h11M4.500 6.500h.200M4.500 12h.200M4.500 17.500h.200"/>'
   };
   UI.icon = function (n, cls) {
@@ -68,6 +69,28 @@
     if (/^0[689]/.test(d) && d.length !== 10) return 'เบอร์มือถือต้องมี 10 หลัก ตอนนี้มี ' + d.length + ' หลัก';
     if (d.length < 9 || d.length > 10) return 'เบอร์โทรศัพท์ต้องมี 9 หรือ 10 หลัก ตอนนี้มี ' + d.length + ' หลัก';
     return '';
+  };
+  UI.email = function (s) { return UI.arabic(s).replace(/[\s\u00A0\u200B-\u200D\uFEFF]/g, '').toLowerCase(); };
+  UI.emailProblem = function (s) {
+    s = UI.email(s);
+    if (!s) return 'กรอกอีเมล';
+    if (/[\u0E00-\u0E7F]/.test(s)) return 'อีเมลมีตัวอักษรไทยปนอยู่';
+    if (s.indexOf('@') < 0) return 'อีเมลต้องมีเครื่องหมาย @ เช่น somjai@gmail.com';
+    if (s.length > 100 || !/^[a-z0-9_%+\-]+(\.[a-z0-9_%+\-]+)*@([a-z0-9]([a-z0-9\-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(s)) return 'อีเมลไม่ครบหรือมีอักขระที่ใช้ไม่ได้ เช่น somjai@gmail.com';
+    return '';
+  };
+  /* ชื่อผู้ให้บริการที่น่าจะพิมพ์ผิด เช่น gmail.con คืนที่อยู่ที่น่าจะถูก ใช้เป็นคำแนะนำเท่านั้น */
+  UI.emailGuess = function (s) {
+    s = UI.email(s); if (UI.emailProblem(s)) return '';
+    var at = s.lastIndexOf('@'), host = s.slice(at + 1), good = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com'];
+    if (good.concat('ymail.com', 'mail.com', 'email.com', 'gmx.com', 'outlook.co.th', 'yahoo.co.th', 'hotmail.co.th', 'live.com').indexOf(host) >= 0) return '';
+    var far = function (a, b) {
+      var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+      for (i = 1; i <= a.length; i++) { var q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)); p = q; }
+      return p[b.length];
+    };
+    var hit = /^gmail\./.test(host) ? 'gmail.com' : good.filter(function (g) { return far(host, g) <= 2; })[0];
+    return hit ? s.slice(0, at + 1) + hit : '';
   };
   UI.schoolText = function (s) {
     s = UI.clean(s).replace(/^(โรงเรียน|ร\.\s?ร\.|รร\.?)\s*/, '');

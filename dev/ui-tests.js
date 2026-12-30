@@ -24,7 +24,7 @@ T['ทุกหน้าไม่ล้นจอและไม่มี error']
 };
 
 const pick = async (p, ids) => { await p.goto(BASE + '#/events'); await p.waitForSelector('.card'); for (const i of ids) await p.click(`[data-card="${i}"] [data-pick]`); await p.click('#trayBtn'); await p.waitForSelector('#school'); };
-const school = async (p, name, phone) => { await p.fill('#school', name); await p.fill('#pn0', 'นางสาวสมใจ รักเรียน'); await p.fill('#pp0', phone); await p.click('.form-nav [data-act="next"]'); await p.waitForSelector('.acc'); };
+const school = async (p, name, phone) => { await p.fill('#school', name); await p.fill('#pn0', 'นางสาวสมใจ รักเรียน'); await p.fill('#pp0', phone); await p.fill('#pe0', 'somjai@example.com'); await p.click('.form-nav [data-act="next"]'); await p.waitForSelector('.acc'); };
 const stu = async (p, ev, i, text) => { await p.fill(`#n-${ev}-${i}`, text); await p.press(`#n-${ev}-${i}`, 'Tab'); };
 const send = async (p) => { await p.click('.form-nav > [data-act="next"]'); await p.waitForSelector('.agree'); await p.click('.agree'); await p.click('[data-act="send"]'); await p.waitForSelector('.ticket'); return (await p.textContent('.ticket-r b')).trim(); };
 
@@ -55,14 +55,14 @@ T['โควตาต่อโรงเรียนนับรวมทุก�
   const p = await open({ width: 1366, height: 768 });
   await pick(p, ['math']); await school(p, 'บ้านทดลองสอง', '0811111111'); await stu(p, 'math', 0, 'ด.ช.หนึ่ง ทดลอง ป.4'); await p.click('[data-act="addStu"]'); await stu(p, 'math', 1, 'ด.ช.สอง ทดลอง ป.4'); await p.click('[data-coach]');
   ok(await p.$('#acc-math [data-act="addStu"]') === null, 'ครบโควตาแล้วไม่มีปุ่มเพิ่ม'); await send(p);
-  await pick(p, ['math']); await p.fill('#school', 'รร.บ้านทดลองสอง'); await p.fill('#pn0', 'นายสมศักดิ์ มั่นคง'); await p.fill('#pp0', '0822222222'); await p.click('.form-nav [data-act="next"]'); await p.waitForTimeout(500);
+  await pick(p, ['math']); await p.fill('#school', 'รร.บ้านทดลองสอง'); await p.fill('#pn0', 'นายสมศักดิ์ มั่นคง'); await p.fill('#pp0', '0822222222'); await p.fill('#pe0', 'somsak@example.com'); await p.click('.form-nav [data-act="next"]'); await p.waitForTimeout(500);
   ok(/ครบ 2 คน/.test(await p.textContent('#view')), 'ใบที่สองของโรงเรียนเดียวกันแจ้งว่าครบแล้ว');
 };
 
 T['ข้อมูลผิดต้องไม่ผ่าน'] = async (open) => {
   const p = await open({ width: 390, height: 844 });
-  await pick(p, ['futsal']); await p.click('.form-nav [data-act="next"]'); ok((await p.$$('.er:not([hidden])')).length >= 3, 'ไม่กรอกโรงเรียน ไปต่อไม่ได้');
-  await p.fill('#school', 'ทดลองสาม'); await p.fill('#pn0', 'สมใจ'); await p.fill('#pp0', '12345'); await p.click('.form-nav [data-act="next"]'); ok((await p.$$('.er:not([hidden])')).length === 2, 'ชื่อไม่มีนามสกุลและเบอร์ผิด');
+  await pick(p, ['futsal']); await p.click('.form-nav [data-act="next"]'); ok((await p.$$('.er:not([hidden])')).length === 4, 'ไม่กรอกโรงเรียน ไปต่อไม่ได้');
+  await p.fill('#school', 'ทดลองสาม'); await p.fill('#pn0', 'สมใจ'); await p.fill('#pp0', '12345'); await p.click('.form-nav [data-act="next"]'); ok((await p.$$('.er:not([hidden])')).length === 3, 'ชื่อไม่มีนามสกุล เบอร์ผิด และไม่มีอีเมล');
   await school(p, 'ทดลองสาม', '0833333333'); ok((await p.$$('#s-futsal-0 label')).length === 1, 'ฟุตซอลมีเฉพาะ ด.ช.');
   await stu(p, 'futsal', 0, 'ด.ญ.หญิง เก่งบอล'); await p.click('.form-nav > [data-act="next"]'); ok(await p.$('.agree') === null, 'ด.ญ. ลงฟุตซอลไม่ได้');
   await stu(p, 'futsal', 0, '<img src=x onerror=alert(1)> ทดสอบ'); await p.click('.form-nav > [data-act="next"]'); ok(await p.$('.agree') === null && await p.$('#view img[src="x"]') === null, 'ชื่อที่มีโค้ดไม่ผ่านและไม่ถูกรัน');
@@ -75,6 +75,42 @@ T['นักเรียนสมัครได้คนละ 1 รายก�
   await stu(p, 'social', 0, 'ด.ช.ภูมิ สมมติ ป.4'); ok((await p.$$('.acc-s.ok')).length === 2, 'แก้ชื่อแล้วครบทั้งสองรายการ'); await send(p);
   await pick(p, ['math']); await school(p, 'รร.ทดลองห้า', '0855555555'); await stu(p, 'math', 0, 'ด.ช.ภูมิ สมมติ ป.4'); await p.click('[data-coach]'); await p.click(next); await p.waitForSelector('.agree'); await p.click('.agree'); await p.click('[data-act="send"]'); await p.waitForSelector('#sendErr .bad');
   ok(/คนละ 1 รายการ/.test(await p.textContent('#sendErr')) && /ภูมิ สมมติ \(Social speed quick in Thailand\)/.test(await p.textContent('#sendErr')), 'ชื่อที่อยู่ในใบสมัครอื่นของโรงเรียนเดียวกัน ระบบไม่รับ'); await fits(p, 390, 'ระบบไม่รับชื่อซ้ำ');
+};
+
+/* หลังบ้านจริงที่รันบน Node ใช้แทนลิงก์ /exec เพื่อดูหน้าจอเมื่อต่อระบบจริง */
+const backend = () => {
+  const fs = require('fs'), dir = __dirname + '/../apps-script/', env = require('./gas-mock.js')({}), N = Object.keys(env);
+  const g = new Function(...N, 'console', ['Code', 'Mail', 'PdfData'].map(n => fs.readFileSync(dir + n + '.gs', 'utf8')).join('\n') + '\nreturn { route_, setup };')(...N.map(n => env[n]), { error() {} }); g.setup(); env._sheet = n => env.SpreadsheetApp.getActive().getSheetByName(n);
+  return { env, on: (p) => p.route('https://example.invalid/**', r => { const q = r.request().method() === 'GET' ? { action: 'info', data: {} } : JSON.parse(r.request().postData()); r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(g.route_(q.action, q.data)) }); }) };
+};
+
+T['อีเมลยืนยันการสมัคร'] = async (open) => {
+  await Promise.all([[360, 740], [1366, 768]].map(async ([w, h]) => {
+    const p = await open({ width: w, height: h }), S = backend(), next = '.form-nav > [data-act="next"]', er = (i) => p.$eval('#e-pe' + i, n => n.hidden ? '' : n.textContent); await conf(p, 'https://example.invalid/exec', false); await S.on(p);
+    await pick(p, ['thai']); await p.fill('#school', 'วัดอีเมล'); await p.fill('#pn0', 'นางสาวสมใจ รักเรียน'); await p.fill('#pp0', '0812345678');
+    for (const [v, re] of [['', /กรอกอีเมล/], ['สมใจ@gmail.com', /ไทยปน/], ['somjai', /เครื่องหมาย @/], ['somjai@gmail', /ไม่ครบ/]]) { await p.fill('#pe0', v); await p.click(next); ok(re.test(await er(0)) && await p.$('.acc') === null, w + ' อีเมลผิด ' + v); }
+    await fits(p, w, 'อีเมลผิด'); await p.fill('#pe0', ' Somjai.R@Gmail.con '); await p.press('#pe0', 'Tab'); ok(await p.inputValue('#pe0') === 'somjai.r@gmail.con' && /somjai\.r@gmail\.com/.test(await p.textContent('#g0')), w + ' จัดรูปและทักที่อยู่ที่น่าจะพิมพ์ผิด'); await fits(p, w, 'คำแนะนำอีเมล');
+    await p.click('#g0 button'); ok(await p.inputValue('#pe0') === 'somjai.r@gmail.com' && await p.textContent('#g0') === '', w + ' กดใช้ที่อยู่ที่แนะนำ');
+    await p.click('[data-act="two"]'); await p.fill('#pe1', 'two@example.com'); await p.click(next); ok(await p.$eval('#e-pn1', n => !n.hidden) && await er(1) === '', w + ' คนที่ 2 มีแต่อีเมล ต้องกรอกชื่อ'); await p.fill('#pn1', 'ครูสอง คนดี'); await p.fill('#pp1', '021234567'); await p.click(next); await p.waitForSelector('.acc');
+    await stu(p, 'thai', 0, 'ด.ช.ก้องภพ สมมติ ป.4'); await p.click('[data-coach]'); await p.click(next); await p.waitForSelector('.agree'); ok(/somjai\.r@gmail\.com/.test(await p.textContent('.sum-top')) && /two@example\.com/.test(await p.textContent('.sum-top')), w + ' หน้าตรวจทานแสดงอีเมล'); await fits(p, w, 'ตรวจทานมีอีเมล');
+    S.env._mailError = 'Invalid email'; await p.click('.agree'); await p.click('[data-act="send"]'); await p.waitForSelector('.ticket'); ok(/ใบสมัครส่งถึงโรงเรียนพรตพิทยพยัตแล้ว แต่ยังไม่ได้ส่งอีเมลยืนยัน/.test(await p.textContent('#mailNote')), w + ' ส่งอีเมลไม่ได้ บอกว่าใบสมัครถึงแล้ว'); await fits(p, w, 'ส่งอีเมลไม่ได้');
+    S.env._mailError = ''; await p.click('#mailNote [data-act="mail"]'); await p.waitForSelector('#mailNote .ok'); ok(/somjai\.r@gmail\.com และ two@example\.com แล้ว/.test(await p.textContent('#mailNote')) && S.env._mail.length === 1, w + ' ส่งอีกครั้งสำเร็จ'); await fits(p, w, 'ส่งอีเมลแล้ว');
+    const link = S.env._mail[0].body.match(/https:\S+#(\S+)/)[1]; await p.goto('about:blank'); await p.goto(BASE + '#' + link); await p.waitForSelector('#ln'); ok(await p.inputValue('#ln') === 'PN69-001' && await p.evaluate(() => location.hash) === '#/check', w + ' ลิงก์ในอีเมลเติมเลขที่ให้'); await p.fill('#lp', '0812345678'); await p.click('#loginForm .btn-plum');
+    await p.waitForSelector('.acts [data-act="mail"]'); ok((await p.textContent('#mailNote')) === '', w + ' เปิดดูเฉย ๆ ไม่มีข้อความอีเมล'); await p.click('.acts [data-act="mail"]'); await p.waitForSelector('#mailNote .ok'); ok(S.env._mail.length === 2, w + ' ส่งเข้าอีเมลอีกครั้งจากหน้าตรวจสอบ'); await fits(p, w, 'รายละเอียดใบสมัคร มีปุ่มอีเมล');
+    await p.evaluate(() => { window.print = () => { window.printed = 1; }; }); await p.click('[data-act="print"]'); await p.waitForFunction(() => window.printed); await p.emulateMedia({ media: 'print' });
+    ok(await p.evaluate(() => /^"TH Sarabun PSK"/.test(getComputedStyle(document.querySelector('#printArea td')).fontFamily) && [...document.fonts].filter(f => /TH Sarabun PSK/.test(f.family) && f.status === 'loaded').length === 2) && /อีเมล somjai\.r@gmail\.com/.test(await p.textContent('#printArea')), w + ' ใบพิมพ์ใช้ TH Sarabun PSK และมีอีเมล'); await p.emulateMedia({ media: 'screen' });
+    await p.evaluate(() => { window.UI.copy = (t) => { window.copied = t; }; }); await p.click('[data-act="copy"]'); ok(/อีเมล somjai\.r@gmail\.com/.test(await p.evaluate(() => window.copied)), w + ' ข้อความสรุปมีอีเมล');
+    const sh = S.env._sheet('ใบสมัคร'), head = sh.getRange(1, 1, 1, 18).getValues()[0]; sh.getRange(2, head.indexOf('อีเมล 1') + 1).setValue(''); sh.getRange(2, head.indexOf('อีเมล 2') + 1).setValue('');      // ใบที่สมัครก่อนมีช่องอีเมล
+    await p.click('[data-act="logout"]'); await p.fill('#ln', '1'); await p.fill('#lp', '0812345678'); await p.click('#loginForm .btn-plum'); await p.waitForSelector('[data-act="edit"]'); ok(await p.$('.acts [data-act="mail"]') === null, w + ' ใบเก่าไม่มีอีเมล ไม่มีปุ่มส่งอีเมล');
+    await p.click('[data-act="edit"]'); await p.waitForSelector('#pe0'); ok(/กรอกอีเมล/.test(await er(0)), w + ' แก้ไขใบเก่า พาไปกรอกอีเมลก่อน'); await p.fill('#pe0', 'late@example.com'); await p.click(next); await p.waitForSelector('.acc'); await send(p); ok(S.env._mail.length === 3 && S.env._mail[2].to === 'late@example.com' && /ส่งอีเมลยืนยัน/.test(await p.textContent('#mailNote')), w + ' แก้ไขแล้วส่งอีเมลใหม่');
+    S.env._quota = 5; await p.goto(BASE + '#/apply/1'); await p.waitForSelector('.opt'); await p.click('.opt:has([data-opt="math"])'); await p.click(next); await p.waitForSelector('#school'); await school(p, 'วัดโควตา', '0812345678'); await stu(p, 'math', 0, 'ด.ช.ใหม่ สมมติ ป.4'); await p.click('[data-coach]'); await send(p); ok(/วันถัดไป/.test(await p.textContent('#mailNote')) && await p.$('#mailNote [data-act="mail"]') === null, w + ' ครบจำนวนต่อวัน บอกว่าจะส่งให้เอง');
+  }));
+};
+
+T['ร่างเก่าก่อนมีช่องอีเมล และโหมดทดลอง'] = async (open) => {
+  const p = await open({ width: 390, height: 844 }); await p.addInitScript(() => { if (location.protocol !== 'about:' && !localStorage.getItem('prot69.draft')) localStorage.setItem('prot69.draft', JSON.stringify({ v: 1, school: 'วัดร่างเก่า', people: [{ name: 'นางสาวสมใจ รักเรียน', phone: '0812345678' }, { name: '', phone: '' }], ev: { thai: { students: [{ sex: 'ด.ช.', name: 'ก้องภพ สมมติ', grade: 5, track: '' }], coaches: ['นางสาวสมใจ รักเรียน'] } }, stash: {}, agree: false, nonce: 'old', edit: null })); });
+  await p.goto(BASE + '#/apply/4'); await p.waitForSelector('#pe0'); ok(await p.inputValue('#pe0') === '' && /กรอกอีเมล/.test(await p.textContent('#e-pe0')), 'ร่างเก่าเปิดขั้นตรวจทาน พากลับมากรอกอีเมล'); await p.fill('#pe0', 'draft@example.com'); await p.click('.form-nav [data-act="next"]'); await p.waitForSelector('.acc');
+  await send(p); ok(/โหมดทดลองไม่ส่งอีเมลจริง/.test(await p.textContent('#mailNote')) && /draft@example\.com/.test(await p.textContent('#mailNote')), 'โหมดทดลองบอกว่าไม่ส่งอีเมลจริง'); await fits(p, 390, 'โหมดทดลอง');
 };
 
 T['ปิดรับสมัคร'] = async (open) => {
@@ -129,7 +165,7 @@ T['หน้าเจ้าหน้าที่'] = async (open) => {
     await p.click('[data-a="copy"]'); await p.waitForTimeout(150); ok((await p.evaluate(() => navigator.clipboard.readText())).split('\n').length === n + 1, 'คัดลอกไป Excel ครบทุกคน');
     await p.evaluate(() => { window.print = () => {}; }); await p.click('[data-a="printAll"]'); await p.waitForTimeout(400); ok((await p.$$('#printArea .pg')).length === 12, 'ใบลงทะเบียนครบ 12 รายการ');
     ok(await p.$$eval('#printArea .reg tbody tr', L => L.length) === +(await p.$$eval('.s-sum dd', L => L[2].textContent)), 'จำนวนแถวในใบลงทะเบียนเท่ากับจำนวนนักเรียน'); ok(/^\d+ จาก 12$/.test(await p.$$eval('.s-sum dd', L => L[3].textContent)), 'จำนวนรายการที่มีผู้สมัคร');
-    await p.click('[data-tab="schools"]'); await p.click('.s-app-h'); await fits(p, w, 'staff โรงเรียน'); await p.fill('#q', 'ตัวอย่าง 3'); await p.waitForTimeout(80); ok((await p.$$('.s-app')).length === 1, 'ค้นหาโรงเรียน');
+    await p.click('[data-tab="schools"]'); await p.click('.s-app-h'); await fits(p, w, 'staff โรงเรียน'); ok(/teacher\d@example\.com/.test(await p.textContent('.s-app-b')) && /อีเมลยืนยัน ส่งแล้ว/.test(await p.textContent('.s-app-b')), 'เจ้าหน้าที่เห็นอีเมลและผลการส่ง'); await p.fill('#q', 'ตัวอย่าง 3'); await p.waitForTimeout(80); ok((await p.$$('.s-app')).length === 1, 'ค้นหาโรงเรียน'); await p.fill('#q', 'teacher2@'); await p.waitForTimeout(80); ok((await p.$$('.s-app')).length === 1, 'ค้นหาด้วยอีเมล');
     await p.reload(); await p.waitForSelector('.s-sum'); await p.click('[data-a="out"]'); await p.waitForSelector('#code'); await p.reload(); await p.waitForSelector('#code'); ok(true, 'ออกแล้วต้องใส่รหัสใหม่');
   }));
 };

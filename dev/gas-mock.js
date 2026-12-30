@@ -1,5 +1,5 @@
 /*
- * จำลอง Google Apps Script ในหน่วยความจำ ให้รัน apps-script/Code.gs ตัวจริงได้โดยไม่ต้องต่อ Google
+ * จำลอง Google Apps Script ในหน่วยความจำ ให้รันโค้ดใน apps-script ตัวจริงได้โดยไม่ต้องต่อ Google (อีเมลไม่ถูกส่งจริง เก็บไว้ใน env._mail)
  * ใช้ใน 1) การทดสอบบน Node  2) โหมดทดลองของเว็บเมื่อยังไม่ได้ใส่ apiUrl
  */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.makeGas = make(); })(this, function () {
@@ -16,6 +16,7 @@
         getLastRow: function () { for (var i = d.length; i > 0; i--) if (d[i - 1].some(function (v) { return v !== ''; })) return i; return 0; },
         getLastColumn: function () { return d.reduce(function (m, r) { return Math.max(m, r.length); }, 0); },
         getMaxRows: function () { return Math.max(1000, d.length); },
+        insertColumnAfter: function (n) { d.forEach(function (r) { if (r.length > n) r.splice(n, 0, ''); }); return S; },
         appendRow: function (row) { S.getRange(S.getLastRow() + 1, 1, 1, row.length).setValues([row]); return S; },
         deleteRow: function (n) { d.splice(n - 1, 1); return S; },
         getDataRange: function () { return S.getRange(1, 1, Math.max(1, S.getLastRow()), Math.max(1, S.getLastColumn())); },
@@ -44,14 +45,22 @@
     });
     var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var env = {
-      SpreadsheetApp: { getActive: function () { return ss; }, flush: function () {}, newDataValidation: function () { return chain({}); }, newConditionalFormatRule: function () { return chain({}); }, getUi: function () { return chain({ ButtonSet: { OK_CANCEL: 'OC' }, Button: { OK: 'OK', CANCEL: 'NO' }, alert: function (a, b) { env._alert = b ? a + '\n' + b : a; (env._alerts = env._alerts || []).push(env._alert); return env._answer; } }); } },
+      SpreadsheetApp: { getActive: function () { return ss; }, flush: function () {}, newDataValidation: function () { return chain({}); }, newConditionalFormatRule: function () { return chain({}); }, getUi: function () { return chain({ ButtonSet: { OK: 'O', OK_CANCEL: 'OC' }, Button: { OK: 'OK', CANCEL: 'NO' }, alert: function (a, b) { env._alert = b ? a + '\n' + b : a; (env._alerts = env._alerts || []).push(env._alert); return env._answer; } }); } },
       LockService: { getScriptLock: function () { return { tryLock: function () { return !env._busy; }, releaseLock: function () {} }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return k in cache ? cache[k] : null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in props ? props[k] : null; }, setProperty: function (k, v) { props[k] = String(v); }, deleteProperty: function (k) { delete props[k]; } }; } },
       Utilities: {
+        newBlob: function (data, type, name) { return { data: data, type: type, name: name }; },
         formatDate: function (d, tz, f) {
           var t = new Date(d.getTime() + 7 * 3600e3);
           return f.replace(/yyyy/, t.getUTCFullYear()).replace(/MM/, p2(t.getUTCMonth() + 1)).replace(/dd/, p2(t.getUTCDate())).replace(/HH/, p2(t.getUTCHours())).replace(/mm/, p2(t.getUTCMinutes())).replace(/ss/, p2(t.getUTCSeconds())).replace(/'/g, '');
+        }
+      },
+      MailApp: {
+        getRemainingDailyQuota: function () { return env._quota === undefined ? 100 : env._quota; },
+        sendEmail: function (m) {
+          if (env._mailError) throw new Error(env._mailError);
+          (env._mail = env._mail || []).push(m); if (env._quota !== undefined) env._quota -= m.to.split(',').length;
         }
       },
       ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { text: t, setMimeType: function () { return this; } }; } },

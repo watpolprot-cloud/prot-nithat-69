@@ -76,7 +76,7 @@
   }
   function rows() {
     var k = UI.clean(q).toLowerCase(), L = DATA.apps.filter(function (a) {
-      return !k || [a.no, a.school].concat(a.people.map(function (p) { return p.name + ' ' + UI.digits(p.phone); }), a.events.map(function (x) { return x.students.map(function (s) { return s.name; }).join(' '); })).join(' ').toLowerCase().indexOf(k) >= 0;
+      return !k || [a.no, a.school].concat(a.people.map(function (p) { return p.name + ' ' + UI.digits(p.phone) + ' ' + (p.email || ''); }), a.events.map(function (x) { return x.students.map(function (s) { return s.name; }).join(' '); })).join(' ').toLowerCase().indexOf(k) >= 0;
     }).sort(function (a, b) { return a.no < b.no ? 1 : -1; });
     $('#rows').innerHTML = !L.length ? '<div class="empty"><p>' + (k ? 'ไม่พบใบสมัครที่ตรงกับคำค้น' : 'ยังไม่มีใบสมัคร') + '</p></div>' : L.map(function (a) {
       var on = open === a.no, n = 0; a.events.forEach(function (x) { n += x.students.length; });
@@ -84,7 +84,7 @@
     }).join('');
   }
   function appHtml(a) {
-    return '<div class="s-app-b"><p>' + a.people.map(function (p) { return '<span class="nb">' + esc(p.name) + '</span> <a class="nb" href="tel:' + UI.digits(p.phone) + '">' + esc(UI.phoneText(p.phone)) + '</a>'; }).join('<br>') + '</p>' + (a.note ? '<p><b>หมายเหตุ</b> ' + esc(a.note) + '</p>' : '') +
+    return '<div class="s-app-b"><p>' + a.people.map(function (p) { return '<span class="nb">' + esc(p.name) + '</span> <a class="nb" href="tel:' + UI.digits(p.phone) + '">' + esc(UI.phoneText(p.phone)) + '</a>' + (p.email ? ' <a class="eml" href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a>' : ''); }).join('<br>') + '</p>' + (a.mail ? '<p>อีเมลยืนยัน ' + esc(a.mail) + '</p>' : '') + (a.note ? '<p><b>หมายเหตุ</b> ' + esc(a.note) + '</p>' : '') +
       '<div class="s-cols">' + a.events.map(function (x) {
         var e = EV[x.id], last = 0;
         return '<div><h3>' + esc(e.name) + '</h3><ul>' + x.students.map(function (s) { var h = ''; if (e.type === 'team' && s.team !== last) { last = s.team; h = '<li class="tm">ทีมที่ ' + last + '</li>'; } return h + '<li>' + esc(s.sex + s.name) + ' ป.' + s.grade + '</li>'; }).join('') + '</ul><p>ครูผู้ฝึกซ้อม ' + esc(x.coaches.join(', ')) + '</p></div>';

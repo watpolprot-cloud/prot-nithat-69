@@ -26,7 +26,8 @@
 
   /* ---------- ข้อมูลที่กำลังกรอก ---------- */
   var KEY = 'prot69.draft', KEY_EDIT = 'prot69.edit';
-  function blank() { return { v: 1, school: '', people: [{ name: '', phone: '' }, { name: '', phone: '' }], ev: {}, stash: {}, agree: false, nonce: UI.uid(), edit: null }; }
+  function nobody() { return { name: '', phone: '', email: '' }; }
+  function blank() { return { v: 1, school: '', people: [nobody(), nobody()], ev: {}, stash: {}, agree: false, nonce: UI.uid(), edit: null }; }
   function load(k) { var x = UI.store.get(k); return x && x.v === 1 && x.ev && x.people ? x : null; }
   var F = load(KEY_EDIT) || load(KEY) || blank();
   Object.keys(F.ev).forEach(function (id) { if (!EV[id]) delete F.ev[id]; });
@@ -111,7 +112,8 @@
       ['โรงเรียนหนึ่งส่งนักเรียนได้กี่คน', 'ประเภทเดี่ยวส่งได้ไม่เกิน 2 หรือ 3 คนต่อรายการ ประเภททีมส่งได้ไม่เกิน 2 ทีม ทีมละ 3 คน จำนวนของแต่ละรายการแสดงไว้ในหน้ารายละเอียด ถ้าโรงเรียนเดียวกันส่งหลายใบสมัคร ระบบจะนับจำนวนรวมกัน'],
       ['นักเรียน 1 คนสมัครได้หลายรายการหรือไม่', 'ไม่ได้ นักเรียนสมัครได้คนละ 1 รายการ ถ้าใส่ชื่อเดียวกันในสองรายการ ระบบจะแจ้งให้แก้ก่อนส่ง'],
       ['ส่งใบสมัครแล้วแก้ไขรายชื่อได้หรือไม่', 'แก้ไขได้จนถึง' + UI.dateLong(INFO.closeAt) + ' เปิดหน้า <a href="#/check">ตรวจสอบใบสมัคร</a> แล้วกรอกเลขที่ใบสมัครกับเบอร์โทรศัพท์ผู้ประสานงานที่ให้ไว้ตอนสมัคร'],
-      ['ลืมเลขที่ใบสมัครต้องทำอย่างไร', 'เปิดหน้า <a href="#/check">ตรวจสอบใบสมัคร</a> แล้วกด “ลืมเลขที่ใบสมัคร” ระบบค้นให้จากชื่อโรงเรียนกับเบอร์โทรศัพท์ผู้ประสานงาน'],
+      ['ลืมเลขที่ใบสมัครต้องทำอย่างไร', 'ดูในอีเมลยืนยันที่ระบบส่งให้หลังสมัคร หรือเปิดหน้า <a href="#/check">ตรวจสอบใบสมัคร</a> แล้วกด “ลืมเลขที่ใบสมัคร” ระบบค้นให้จากชื่อโรงเรียนกับเบอร์โทรศัพท์ผู้ประสานงาน'],
+      ['ไม่ได้รับอีเมลยืนยันต้องทำอย่างไร', 'ดูในกล่องจดหมายขยะ (Spam) ก่อน ถ้าไม่พบ เปิดหน้า <a href="#/check">ตรวจสอบใบสมัคร</a> แล้วกด “ส่งเข้าอีเมลอีกครั้ง” ถ้ากรอกอีเมลผิด ให้กดแก้ไขใบสมัครแล้วเปลี่ยนอีเมล'],
       ['ยังไม่มีไฟล์ Backing Track สมัครขับร้องเพลงสากลก่อนได้หรือไม่', 'ได้ ส่งรายชื่อก่อน แล้วกลับมาเติมลิงก์ในหน้าตรวจสอบใบสมัครภายใน' + UI.dateLong(INFO.trackCloseAt)],
       ['แต่ละรายการต้องเตรียมอะไรมาบ้าง', '<ul class="dots">' + bring + '</ul><p style="margin-top:10px">รายการที่ไม่ได้ระบุไว้ข้างต้น ในเกณฑ์การแข่งขันไม่ได้กำหนดให้เตรียมอุปกรณ์</p>']
     ];
@@ -297,10 +299,10 @@
       var sc = UI.schoolText(F.school);
       if (!sc) L.push({ id: 'school', msg: 'กรอกชื่อโรงเรียน' }); else if (sc.length < 11) L.push({ id: 'school', msg: 'ชื่อโรงเรียนสั้นเกินไป' });
       F.people.forEach(function (x, i) {
-        var has = UI.clean(x.name) || UI.clean(x.phone);
+        var has = UI.clean(x.name) || UI.clean(x.phone) || UI.email(x.email);
         if (i > 0 && !has) return;
-        var a = nameProblem(x.name), b = UI.phoneProblem(x.phone);
-        if (a) L.push({ id: 'pn' + i, msg: a }); if (b) L.push({ id: 'pp' + i, msg: b });
+        var a = nameProblem(x.name), b = UI.phoneProblem(x.phone), c = i && !UI.email(x.email) ? '' : UI.emailProblem(x.email);
+        if (a) L.push({ id: 'pn' + i, msg: a }); if (b) L.push({ id: 'pp' + i, msg: b }); if (c) L.push({ id: 'pe' + i, msg: c });
       });
     }
     if (n === 3) p.forEach(function (e) { L = L.concat(eventProblems(e)); });
@@ -363,19 +365,21 @@
 
   /* ขั้น 2 โรงเรียนและผู้ประสานงาน */
   function renderSchool() {
-    var two = UI.clean(F.people[1].name) || UI.clean(F.people[1].phone) || F.two;
+    var two = UI.clean(F.people[1].name) || UI.clean(F.people[1].phone) || UI.email(F.people[1].email) || F.two;
     var P = function (i) {
       return '<div class="person"><p class="lab" style="margin-top:20px">' + (i ? 'ผู้ประสานงานคนที่ 2 <small>(ถ้ามี)</small>' : 'ครูผู้ประสานงาน') + '</p><div class="two">' +
         '<div class="fld" style="margin-top:0"><label for="pn' + i + '">ชื่อ–นามสกุล</label><input type="text" id="pn' + i + '" data-p="' + i + '.name" value="' + esc(F.people[i].name) + '" placeholder="เช่น นางสาวสมใจ รักเรียน" autocomplete="off" maxlength="80">' + errBox('pn' + i) + '</div>' +
-        '<div class="fld phone-f"><label for="pp' + i + '">เบอร์โทรศัพท์</label><input type="tel" id="pp' + i + '" data-p="' + i + '.phone" value="' + esc(F.people[i].phone) + '" placeholder="08x-xxx-xxxx" inputmode="tel" autocomplete="off" maxlength="20">' + errBox('pp' + i) + '</div></div></div>';
+        '<div class="fld phone-f"><label for="pp' + i + '">เบอร์โทรศัพท์</label><input type="tel" id="pp' + i + '" data-p="' + i + '.phone" value="' + esc(F.people[i].phone) + '" placeholder="08x-xxx-xxxx" inputmode="tel" autocomplete="off" maxlength="20">' + errBox('pp' + i) + '</div></div>' + (i ? '' : '<p class="help">เบอร์โทรศัพท์ใช้คู่กับเลขที่ใบสมัคร เมื่อต้องการเปิดดูหรือแก้ไขภายหลัง</p>') +
+        '<div class="fld"><label for="pe' + i + '">อีเมล' + (i ? ' <small>(ถ้ามี)</small>' : '') + '</label><input type="text" id="pe' + i + '" data-p="' + i + '.email" value="' + esc(F.people[i].email) + '" placeholder="somjai@gmail.com" inputmode="email" autocomplete="' + (i ? 'off' : 'email') + '" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="100">' + errBox('pe' + i) + '<div class="guess" id="g' + i + '" role="status">' + guessHtml(i) + '</div><p class="help">' + (i ? 'ถ้ากรอก ระบบจะส่งอีเมลยืนยันให้ท่านนี้ด้วย' : 'หลังส่งใบสมัคร ระบบส่งเลขที่ใบสมัคร รายการที่สมัคร และไฟล์ใบสมัคร PDF ไปที่อีเมลนี้') + '</p></div></div>';
     };
-    frame(2, '<div class="panel"><h2>โรงเรียนและผู้ประสานงาน</h2><p>โรงเรียนพรตพิทยพยัตจะติดต่อกลับผ่านเบอร์โทรศัพท์ที่กรอกไว้ในหน้านี้</p>' +
+    frame(2, '<div class="panel"><h2>โรงเรียนและผู้ประสานงาน</h2><p>โรงเรียนพรตพิทยพยัตจะติดต่อกลับทางเบอร์โทรศัพท์และอีเมลที่กรอกไว้ในหน้านี้</p>' +
       '<div class="fld"><label for="school">ชื่อโรงเรียน</label><input type="text" id="school" value="' + esc(F.school) + '" list="schoolList" placeholder="เช่น วัดลาดกระบัง" autocomplete="off" maxlength="100"><datalist id="schoolList">' + INFO.schools.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist><p class="help">พิมพ์ชื่อเต็ม ระบบใส่คำว่า “โรงเรียน” ให้เอง ชื่อนี้ใช้ออกเกียรติบัตร</p>' + errBox('school') + '</div><div id="quotaNote">' + quotaNote() + '</div>' +
       (CFG.review && !UI.isDemo && !F.edit ? '<div class="note">' + ic('info') + '<p>ช่วงตรวจเว็บ ถ้าจะลองส่งใบสมัคร ให้ใช้ชื่อโรงเรียนขึ้นต้นว่า “ทดสอบ” เช่น ทดสอบวิชาการ ใบทดสอบจะถูกลบก่อนเปิดรับสมัครจริง</p></div>' : '') +
-      P(0) + '<p class="help">เบอร์นี้ใช้คู่กับเลขที่ใบสมัคร เมื่อต้องการเปิดดูหรือแก้ไขภายหลัง</p>' +
+      P(0) +
       (two ? P(1) : '<button type="button" class="add" data-act="two" style="margin-top:20px">' + ic('plus') + 'เพิ่มผู้ประสานงานคนที่ 2</button>') + '</div>',
       '<button type="button" class="btn btn-line" data-step="1">' + ic('left') + 'ย้อนกลับ</button><button type="button" class="btn btn-plum" data-act="next">ถัดไป' + ic('right') + '</button>');
   }
+  function guessHtml(i) { var g = UI.emailGuess(F.people[i].email); return g ? '<p class="help">หมายถึง <b>' + esc(g) + '</b> <span class="nb">หรือไม่</span> <button type="button" class="btn-text" data-act="guess" data-i="' + i + '">ใช้อีเมลนี้</button></p>' : ''; }
   function quotaNote() {
     if (!used.apps) return '';
     var full = picked().filter(function (e) { return limit(e) === 0; });
@@ -480,7 +484,7 @@
   function toApp() {                               // แปลงข้อมูลที่กรอกเป็นรูปแบบเดียวกับที่ระบบเก็บ
     return {
       school: UI.schoolText(F.school),
-      people: F.people.map(function (p) { return { name: UI.clean(p.name), phone: UI.digits(p.phone) }; }).filter(function (p) { return p.name; }),
+      people: F.people.map(function (p) { return { name: UI.clean(p.name), phone: UI.digits(p.phone), email: UI.email(p.email) }; }).filter(function (p) { return p.name; }),
       events: picked().map(function (e) {
         var x = F.ev[e.id];
         return {
@@ -504,11 +508,11 @@
   }
   function peopleHtml(a) {
     return '<dl class="sum-top"><dt>โรงเรียน</dt><dd>' + esc(a.school) + '</dd>' + a.people.map(function (p, i) {
-      return '<dt>ผู้ประสานงาน' + (a.people.length > 1 ? 'คนที่ ' + (i + 1) : '') + '</dt><dd>' + esc(p.name) + ' <span class="nb">โทร ' + esc(UI.phoneText(p.phone)) + '</span></dd>';
+      return '<dt>ผู้ประสานงาน' + (a.people.length > 1 ? 'คนที่ ' + (i + 1) : '') + '</dt><dd>' + esc(p.name) + ' <span class="nb">โทร ' + esc(UI.phoneText(p.phone)) + '</span>' + (p.email ? ' <span class="eml">' + esc(p.email) + '</span>' : '') + '</dd>';
     }).join('') + '</dl>';
   }
   function renderReview() {
-    for (var k = 1; k < 4; k++) if (stepProblems(k).length) { go('apply/' + k); return; }
+    for (var k = 1; k < 4; k++) if (stepProblems(k).length) { tell = k; go('apply/' + k); return; }
     var a = toApp();
     frame(4, '<div class="panel"><div class="sum-h"><h2>โรงเรียนและผู้ประสานงาน</h2><button type="button" class="btn-text" data-step="2">' + ic('edit') + 'แก้ไข</button></div>' + peopleHtml(a) + '</div>' +
       '<div class="panel"><h2>รายการที่ส่งแข่งขัน ' + a.events.length + ' รายการ</h2><p>นักเรียนรวม ' + countStudents(a) + ' คน กรุณาตรวจตัวสะกด เพราะใช้ออกเกียรติบัตร</p>' +
@@ -522,10 +526,10 @@
     var a = toApp(), act = F.edit ? 'update' : 'submit';
     a.nonce = F.nonce;
     if (F.edit) { a.no = F.edit.no; a.rev = F.edit.rev; a.phone = F.edit.phone; }
-    btn.classList.add('busy'); btn.disabled = true; $('#sendErr').innerHTML = '<p class="help" role="status">กำลังส่งข้อมูล ใช้เวลาไม่เกิน 10 วินาที กรุณาอย่าปิดหน้านี้</p>';
+    btn.classList.add('busy'); btn.disabled = true; $('#sendErr').innerHTML = '<p class="help" role="status">กำลังส่งข้อมูลและอีเมลยืนยัน ใช้เวลาประมาณ 10 วินาที กรุณาอย่าปิดหน้านี้</p>';
     UI.api(act, a).then(function (r) {
       var editing = !!F.edit;
-      LAST = { app: r.app, phone: a.people[0].phone, edited: editing };
+      LAST = { app: r.app, phone: a.people[0].phone, edited: editing, mail: r.mail };
       if (editing) { UI.store.del(KEY_EDIT); F = load(KEY) || blank(); }
       else { UI.store.del(KEY); F = blank(); }
       used = { key: '', map: {}, apps: 0 }; openAcc = '';
@@ -547,11 +551,28 @@
     var L = (UI.store.get(MY) || []).filter(function (x) { return x.no !== a.no; });
     L.unshift({ no: a.no, school: a.school }); UI.store.set(MY, L.slice(0, 5));
   }
+  /* ผลการส่งอีเมลยืนยัน */
+  function mailHtml() {
+    var m = LAST.mail, to = m && (m.to || []).map(function (x) { return '<b class="eml">' + esc(x) + '</b>'; }).join(' และ ');
+    if (!m || m.state === 'none') return '';
+    if (UI.isDemo) return '<div class="note" role="status">' + ic('mail') + '<p>โหมดทดลองไม่ส่งอีเมลจริง เมื่อใช้งานจริงระบบจะส่งไปที่ ' + to + '</p></div>';
+    if (m.state === 'sent') return '<div class="note ok" role="status">' + ic('mail') + '<div><p>ส่งอีเมลยืนยันพร้อมไฟล์ใบสมัคร PDF ไปที่ ' + to + ' แล้ว</p><p>ถ้าไม่พบภายใน 5 นาที ให้ดูในกล่องจดหมายขยะ (Spam)</p></div></div>';
+    return '<div class="note" role="status">' + ic('mail') + '<div><p><b>ใบสมัครส่งถึงโรงเรียนพรตพิทยพยัตแล้ว แต่ยังไม่ได้ส่งอีเมลยืนยัน</b></p><p>' + esc(m.msg || '') + '</p>' + (m.state === 'fail' ? '<p><button type="button" class="btn-text" data-act="mail" style="padding-left:0">' + ic('refresh') + 'ส่งอีเมลอีกครั้ง</button></p>' : '') + '</div></div>';
+  }
+  function sendMail(b) {
+    busy(b, true);
+    UI.api('mail', { no: LAST.app.no, phone: LAST.phone, nonce: UI.uid() }).then(function (r) {
+      LAST.mail = r.mail; UI.toast(UI.isDemo ? 'โหมดทดลองไม่ส่งอีเมลจริง' : r.mail.state === 'sent' ? 'ส่งอีเมลแล้ว' : 'ยังส่งอีเมลไม่ได้');
+      if (route.name === 'done') renderDone(); else renderDetail();
+      var n = $('#mailNote'); if (n) n.scrollIntoView({ block: 'center' });
+    }, function (e) { busy(b, false); UI.toast(e.message); });
+  }
   function actionsHtml(a, canEdit) {
     return '<div class="acts">' + (canEdit ? '<button type="button" class="btn btn-plum" data-act="edit">' + ic('edit') + 'แก้ไขใบสมัคร</button>' : '') +
       '<button type="button" class="btn btn-line" data-act="img">' + ic('image') + 'บันทึกเป็นภาพ</button>' +
       '<button type="button" class="btn btn-line" data-act="print">' + ic('print') + 'พิมพ์ใบสมัคร</button>' +
-      '<button type="button" class="btn btn-line" data-act="copy">' + ic('copy') + 'คัดลอกสรุป</button></div>';
+      '<button type="button" class="btn btn-line" data-act="copy">' + ic('copy') + 'คัดลอกสรุป</button>' +
+      (LAST && LAST.view && a.status !== 'ยกเลิก' && a.people.some(function (p) { return p.email; }) ? '<button type="button" class="btn btn-line" data-act="mail">' + ic('mail') + 'ส่งเข้าอีเมลอีกครั้ง</button>' : '') + '</div>';
   }
   function trackHtml(a) {
     var x = a.events.filter(function (e) { return e.id === 'singing'; })[0];
@@ -566,6 +587,7 @@
     $('#view').innerHTML = '<div class="page wrap form-page"><div class="ticket"><div class="ticket-l"><h1 tabindex="-1">' + (LAST.edited ? 'บันทึกการแก้ไขแล้ว' : 'ส่งใบสมัครเรียบร้อยแล้ว') + '</h1><p style="margin-top:6px">' + esc(a.school) + ' ส่งแข่งขัน ' + a.events.length + ' รายการ นักเรียน ' + countStudents(a) + ' คน</p>' +
       '<p style="margin-top:10px">เก็บเลขที่ใบสมัครไว้ ใช้คู่กับเบอร์ <b class="nb">' + esc(UI.phoneText(a.people[0].phone)) + '</b> เพื่อเปิดดู แก้ไข <span class="nb">หรือพิมพ์ใบสมัคร</span>' + (isOpen() ? ' แก้ไขได้ถึง' + UI.dateLong(INFO.closeAt) : '') + '</p>' + actionsHtml(a, false) + '</div>' +
       '<div class="ticket-r"><small>เลขที่ใบสมัคร</small><b>' + esc(a.no) + '</b><small>พรตนิทรรศ 69<br>' + UI.dateLong(D.eventDate) + '</small></div></div>' +
+      '<div id="mailNote">' + mailHtml() + '</div>' +
       (UI.isDemo ? '<div class="note">' + ic('info') + '<p>นี่คือการทดลอง ข้อมูลอยู่ในเครื่องนี้เท่านั้น ยังไม่ได้ส่งถึงโรงเรียนพรตพิทยพยัต</p></div>' : '') +
       '<div style="margin-top:16px">' + trackHtml(a) + '</div><div class="panel" style="margin-top:16px"><h2>รายการที่สมัคร</h2>' + eventsHtml(a) + '</div>' +
       '<div class="form-nav"><a class="btn btn-line" href="#/">กลับหน้าแรก</a><a class="btn-text" href="#/apply/1">ส่งใบสมัครอีกใบ</a></div></div>';
@@ -617,17 +639,17 @@
     var a = LAST.app;
     $('#view').innerHTML = '<div class="page wrap form-page"><button type="button" class="crumb btn-text" data-act="logout" style="padding-left:0">' + ic('left') + 'ค้นหาใบสมัครอื่น</button>' +
       '<div class="panel"><div class="sum-h"><h1 tabindex="-1" style="font-size:30px">ใบสมัคร ' + esc(a.no) + '</h1><span class="st">' + esc(a.status || 'ได้รับใบสมัครแล้ว') + '</span></div>' + peopleHtml(a) +
-      '<p class="help">ส่งเมื่อ ' + esc(UI.dateTime(a.sentAt)) + (a.updatedAt && a.updatedAt !== a.sentAt ? ' แก้ไขล่าสุด ' + esc(UI.dateTime(a.updatedAt)) : '') + '</p>' + actionsHtml(a, LAST.canEdit && isOpen()) +
+      '<p class="help">ส่งเมื่อ ' + esc(UI.dateTime(a.sentAt)) + (a.updatedAt && a.updatedAt !== a.sentAt ? ' แก้ไขล่าสุด ' + esc(UI.dateTime(a.updatedAt)) : '') + '</p>' + actionsHtml(a, LAST.canEdit && isOpen()) + '<div id="mailNote">' + mailHtml() + '</div>' +
       (isOpen() ? '' : '<div class="note">' + ic('info') + '<p>ปิดรับสมัครแล้ว หากต้องการเปลี่ยนรายชื่อ กรุณาโทร ' + esc(INFO.phone) + '</p></div>') + '</div>' +
       trackHtml(a) + '<div class="panel" style="margin-top:16px"><h2>รายการที่สมัคร ' + a.events.length + ' รายการ</h2><p>นักเรียนรวม ' + countStudents(a) + ' คน</p>' + eventsHtml(a) + '</div></div>';
   }
   function startEdit() {
     var a = LAST.app, f = blank();
-    f.school = a.school.replace(/^โรงเรียน/, ''); f.people = [0, 1].map(function (i) { var p = a.people[i]; return p ? { name: p.name, phone: UI.phoneText(p.phone) } : { name: '', phone: '' }; });
+    f.school = a.school.replace(/^โรงเรียน/, ''); f.people = [0, 1].map(function (i) { var p = a.people[i]; return p ? { name: p.name, phone: UI.phoneText(p.phone), email: p.email || '' } : nobody(); });
     a.events.forEach(function (x) { if (EV[x.id]) f.ev[x.id] = { students: x.students.map(function (s) { return { sex: s.sex, name: s.name, grade: s.grade, track: s.track || '' }; }), coaches: x.coaches.length ? x.coaches.slice() : [''] }; });
     f.edit = { no: a.no, rev: a.rev, phone: LAST.phone };
     save(true); F = f; save(true); used = { key: '', map: {}, apps: 0 }; openAcc = '';
-    fetchQuota(); go('apply/3');
+    fetchQuota(); if (stepProblems(2).length) { tell = 2; go('apply/2'); } else go('apply/3');
   }
   function cancelEdit() { UI.store.del(KEY_EDIT); F = load(KEY) || blank(); used = { key: '', map: {}, apps: 0 }; openAcc = ''; go('check'); }
 
@@ -643,6 +665,7 @@
   /* ==================================================================
      เส้นทางหน้า
      ================================================================== */
+  var tell = 0;                                     // ขั้นที่ต้องแสดงจุดที่ยังไม่ครบทันทีที่เปิด
   var route = { name: 'home' }, homeY = 0, SECTIONS = ['events', 'steps', 'schedule', 'prize', 'faq', 'contact'];
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   function go(p) { var h = '#/' + p; if (location.hash === h) render(); else location.hash = h; }
@@ -657,6 +680,10 @@
     }
     if (['home', 'event', 'apply', 'done', 'check'].indexOf(name) < 0 && SECTIONS.indexOf(name) < 0) name = 'home';
     if (name !== 'check' && LAST && LAST.view && name !== 'done') LAST.view = name === 'apply' ? LAST.view : false;
+    if (name === 'check' && normNo(arg)) {           // ลิงก์จากอีเมล เติมเลขที่ให้
+      CHECK = { mode: 'login', no: normNo(arg), phone: '', school: '' }; if (LAST && LAST.app.no !== CHECK.no) LAST = null;
+      history.replaceState(null, '', '#/check');
+    }
     route = { name: name, arg: arg };
     closeMenu();
     var home = name === 'home' || SECTIONS.indexOf(name) >= 0;
@@ -677,6 +704,7 @@
     document.title = ({ event: EV[arg] ? EV[arg].name : '', apply: STEP[+arg - 1], done: 'ส่งใบสมัครแล้ว', check: 'ตรวจสอบใบสมัคร' })[name] + ' | พรตนิทรรศ 69';
     renderTray();
     if (route.name === name) top();
+    if (name === 'apply' && tell === +arg) { tell = 0; if (+arg === 2) showErrs(stepProblems(2)); }
   }
   window.addEventListener('scroll', function () { if (!$('#home').hidden) homeY = window.pageYOffset; }, { passive: true });
   window.addEventListener('hashchange', render);
@@ -747,6 +775,8 @@
     if (a === 'send') { send(b); return; }
     if (a === 'cancelEdit') { cancelEdit(); return; }
     if (a === 'edit') { startEdit(); return; }
+    if (a === 'mail') { sendMail(b); return; }
+    if (a === 'guess') { i = +b.getAttribute('data-i'); F.people[i].email = UI.emailGuess(F.people[i].email); save(); $('#pe' + i).value = F.people[i].email; $('#g' + i).innerHTML = ''; setErr('pe' + i, ''); $('#pe' + i).focus(); return; }
     if (a === 'mode') { CHECK.mode = CHECK.mode === 'find' ? 'login' : 'find'; CHECK.phone = $('#lp').value; renderCheck(); return; }
     if (a === 'logout') { LAST = null; CHECK = { mode: 'login', no: '', phone: '', school: '' }; renderCheck(); top(); return; }
     if (a === 'copy') { UI.copy(window.PROT_PRINT.text(LAST.app), 'คัดลอกสรุปใบสมัครแล้ว'); return; }
@@ -791,8 +821,10 @@
     var t = ev.target, id = t.id || '', v, m;
     if (id === 'school') { v = UI.clean(t.value).replace(/^(โรงเรียน|ร\.\s?ร\.|รร\.?)\s*/, ''); if (v !== t.value) { t.value = v; F.school = v; save(); } fetchQuota(); return; }
     if ((m = t.getAttribute && t.getAttribute('data-p'))) {
-      m = m.split('.'); v = m[1] === 'phone' ? (UI.phoneProblem(t.value) ? UI.clean(t.value) : UI.phoneText(t.value)) : UI.clean(t.value);
-      if (v !== t.value) { t.value = v; F.people[+m[0]][m[1]] = v; save(); } return;
+      m = m.split('.'); v = m[1] === 'phone' ? (UI.phoneProblem(t.value) ? UI.clean(t.value) : UI.phoneText(t.value)) : m[1] === 'email' ? UI.email(t.value) : UI.clean(t.value);
+      if (v !== t.value) { t.value = v; F.people[+m[0]][m[1]] = v; save(); }
+      if (m[1] === 'email') $('#g' + m[0]).innerHTML = guessHtml(+m[0]);
+      return;
     }
     if (id.slice(0, 2) === 'n-' && t.closest('.stu')) { applyStudents(t, [t.value]); return; }
     if (t.getAttribute && t.getAttribute('data-c') !== null && t.closest('[data-acc]')) {

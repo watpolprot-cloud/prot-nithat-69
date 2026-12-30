@@ -14,21 +14,21 @@
       var rows = x.students.map(function (s) {
         var h = ''; if (team && s.team !== last) { last = s.team; n = 0; h = '<tr><td colspan="' + (e.track ? 4 : 3) + '"><b>ทีมที่ ' + s.team + '</b></td></tr>'; }
         n++;
-        return h + '<tr><td style="width:12mm;text-align:center">' + n + '</td><td>' + esc(s.sex + s.name) + '</td><td style="width:22mm">ป.' + s.grade + '</td>' + (e.track ? '<td style="width:52mm">' + (s.track ? 'ส่งลิงก์ Backing Track แล้ว' : 'ยังไม่ได้ส่งลิงก์ Backing Track') + '</td>' : '') + '</tr>';
+        return h + '<tr><td class="ctr" style="width:12mm">' + n + '</td><td>' + esc(s.sex + s.name) + '</td><td class="ctr" style="width:22mm">ป.' + s.grade + '</td>' + (e.track ? '<td style="width:52mm">' + (s.track ? 'ส่งลิงก์ Backing Track แล้ว' : 'ยังไม่ได้ส่งลิงก์') + '</td>' : '') + '</tr>';
       }).join('');
-      return '<div class="ev"><h2>' + (i + 1) + '. ' + esc(e.formal) + ' ' + typeLong(e) + ' ' + gradeLong(e) + '</h2><table><thead><tr><th style="text-align:center">ที่</th><th>ชื่อผู้เข้าร่วมแข่งขัน</th><th>ชั้น</th>' + (e.track ? '<th>ไฟล์ดนตรี</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table><p>คุณครูผู้ฝึกซ้อม: ' + x.coaches.map(function (c, j) { return (x.coaches.length > 1 ? (j + 1) + '. ' : '') + esc(c); }).join(' &nbsp; ') + '</p></div>';
+      return '<div class="ev"><h2>' + (i + 1) + '. ' + esc(e.formal) + ' ' + typeLong(e) + ' ' + gradeLong(e) + '</h2><table><thead><tr><th class="ctr">ที่</th><th>ชื่อผู้เข้าร่วมแข่งขัน</th><th class="ctr">ชั้น</th>' + (e.track ? '<th>ไฟล์ดนตรี</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table><p>คุณครูผู้ฝึกซ้อม: ' + x.coaches.map(function (c, j) { return (x.coaches.length > 1 ? (j + 1) + '. ' : '') + esc(c); }).join(' &nbsp; ') + '</p></div>';
     }).join('');
     return '<div class="pf"><img src="assets/img/crest.webp" alt=""><h1>ใบสมัคร<br>' + esc(D.fullName) + '<br>' + esc(EVENT_LINE) + '</h1>' +
-      '<div class="m"><span><b>เลขที่ใบสมัคร</b> ' + esc(a.no) + '</span><span>ส่งเมื่อ ' + esc(UI.dateTime(a.sentAt)) + '</span></div>' +
+      '<div class="m"><span><b>เลขที่ใบสมัคร</b> ' + esc(a.no) + '</span><span>' + (a.rev ? 'แก้ไขล่าสุด ' + esc(UI.dateTime(a.updatedAt)) : 'ส่งเมื่อ ' + esc(UI.dateTime(a.sentAt))) + '</span></div>' +
       '<p style="margin-top:2mm"><b>ชื่อโรงเรียน</b> ' + esc(a.school) + '</p><p>มีความประสงค์นำนักเรียนเข้าร่วมแข่งขันทั้งสิ้นจำนวน ' + a.events.length + ' รายการ</p>' + body +
-      '<div class="end"><div><h2>คุณครูผู้ติดต่อประสานงาน</h2>' + a.people.map(function (p, i) { return '<p>' + (i + 1) + '. ' + esc(p.name) + '<br>&nbsp;&nbsp;&nbsp; โทรศัพท์ ' + esc(UI.phoneText(p.phone)) + '</p>'; }).join('') +
+      '<div class="end"><div><h2>คุณครูผู้ติดต่อประสานงาน</h2>' + a.people.map(function (p, i) { return '<p>' + (i + 1) + '. ' + esc(p.name) + '<br>&nbsp;&nbsp;&nbsp; โทรศัพท์ ' + esc(UI.phoneText(p.phone)) + (p.email ? '<br>&nbsp;&nbsp;&nbsp; อีเมล ' + esc(p.email) : '') + '</p>'; }).join('') +
       '</div><div class="sg">ลงชื่อ.......................................................<br>(.......................................................)<br>คุณครูผู้ดูแลหรือผู้ติดต่อประสานงาน</div></div></div>';
   }
 
   function toPaper(h) {
     var box = document.getElementById('printArea'); box.innerHTML = h;
     var wait = Promise.all([].map.call(box.querySelectorAll('img'), function (i) { return i.complete ? 0 : new Promise(function (ok) { i.onload = i.onerror = ok; }); }));
-    var fonts = document.fonts && document.fonts.load ? Promise.all(['400 15px Sarabun', '700 15px Sarabun'].map(function (f) { return document.fonts.load(f, 'กA1'); })) : 0;
+    var fonts = document.fonts && document.fonts.load ? Promise.all(['400 16px "TH Sarabun PSK"', '700 16px "TH Sarabun PSK"'].map(function (f) { return document.fonts.load(f, 'กA1'); })) : 0;
     return Promise.all([wait, fonts]).then(function () { window.print(); }, function () { window.print(); });
   }
   function overlay(inner) {
@@ -53,7 +53,7 @@
       L.push('   ครูผู้ฝึกซ้อม: ' + x.coaches.join(', '));
     });
     L.push('');
-    a.people.forEach(function (p) { L.push('ผู้ประสานงาน: ' + p.name + ' โทร ' + UI.phoneText(p.phone)); });
+    a.people.forEach(function (p) { L.push('ผู้ประสานงาน: ' + p.name + ' โทร ' + UI.phoneText(p.phone) + (p.email ? ' อีเมล ' + p.email : '')); });
     L.push('ตรวจสอบหรือแก้ไขใบสมัคร: ' + (window.PROT_CONFIG.siteUrl || location.href.split('#')[0]) + '#/check');
     return L.join('\n');
   }

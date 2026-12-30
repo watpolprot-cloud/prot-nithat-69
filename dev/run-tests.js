@@ -1,13 +1,13 @@
-/* ทดสอบ apps-script/Code.gs ด้วยข้อมูลสมมติ : node dev/run-tests.js */
+/* ทดสอบโค้ดใน apps-script ด้วยข้อมูลสมมติ : node dev/run-tests.js */
 'use strict';
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
 const makeGas = require('./gas-mock.js');
-const code = fs.readFileSync(path.join(root, 'apps-script/Code.gs'), 'utf8');
+const code = ['Code', 'Mail', 'PdfData'].map(n => fs.readFileSync(path.join(root, 'apps-script/' + n + '.gs'), 'utf8')).join('\n');
 global.window = {}; eval(fs.readFileSync(path.join(root, 'assets/data.js'), 'utf8')); const D = window.PROT_DATA;
 
-function boot(now) {
-  const state = {}, env = makeGas(state), names = Object.keys(env);
-  const g = new Function(...names, '__now', 'console', code + '\nnow_ = function () { return new Date(__now.t); };\nreturn { route_, setup, doGet, doPost, onEdit, clearTests, askClearTests, EVENTS, date_, iso_, schoolKey_, summary_ };')(...names.map(n => env[n]), now, { error: m => { boot.err = m; } });
+function boot(now, state = {}) {
+  const env = makeGas(state), names = Object.keys(env);
+  const g = new Function(...names, '__now', 'console', code + '\nnow_ = function () { return new Date(__now.t); };\nreturn { route_, setup, doGet, doPost, onEdit, clearTests, askClearTests, EVENTS, HEAD, FORMAL, CONTEST, MAIL, date_, iso_, schoolKey_, summary_, askMail, link_, shape_, pdf_ };')(...names.map(n => env[n]), now, { error: m => { boot.err = m; } });
   g.setup();
   const tab = n => { const [h, ...r] = state.sheets[n]; return r.map(x => Object.fromEntries(h.map((k, i) => [k, x[i] === undefined ? '' : x[i]]))); };
   return { g, env, state, tab, call: (a, d) => JSON.parse(g.doPost({ postData: { contents: JSON.stringify({ action: a, data: d }) } }).text), code: tab('ตั้งค่า').find(r => r['รายการ'] === 'รหัสเจ้าหน้าที่')['ค่า'] };
@@ -15,7 +15,7 @@ function boot(now) {
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.log('ไม่ผ่าน:', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
 const S = (name, grade = 5, sex = 'ด.ช.', more) => Object.assign({ sex, name, grade }, more);
-const app = (o = {}) => Object.assign({ nonce: 'n' + Math.random(), school: 'โรงเรียนทดสอบหนึ่ง', people: [{ name: 'นางสาวสมใจ รักเรียน', phone: '081-234-5678' }], events: [{ id: 'thai', students: [S('สมชาย ใจดี'), S('สมหญิง ดีงาม', 6, 'ด.ญ.')], coaches: ['นายครู ขยันสอน'] }] }, o);
+const app = (o = {}) => Object.assign({ nonce: 'n' + Math.random(), school: 'โรงเรียนทดสอบหนึ่ง', people: [{ name: 'นางสาวสมใจ รักเรียน', phone: '081-234-5678', email: 'somjai@example.com' }], events: [{ id: 'thai', students: [S('สมชาย ใจดี'), S('สมหญิง ดีงาม', 6, 'ด.ญ.')], coaches: ['นายครู ขยันสอน'] }] }, o);
 const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
 
 /* ---- ข้อมูลตั้งต้นตรงกันระหว่างเว็บกับหลังบ้าน ---- */
@@ -79,9 +79,10 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   bad({ events: [app().events[0], app().events[0]] }, /ไม่ถูกต้อง/, 'รายการซ้ำ');
   bad({ events: [{ id: 'thai', students: [S('ก้อง หนึ่ง')], coaches: ['ครู ดี'] }, { id: 'math', students: [S('ก้อง สอง'), S('ก้อง  หนึ่ง')], coaches: ['ครู ดี'] }] }, /ก้อง หนึ่ง อยู่ทั้งในรายการตอบปัญหาภาษาไทยและคณิตคิดเร็ว นักเรียนสมัครได้คนละ 1 รายการ/, 'นักเรียนคนเดียวสองรายการในใบเดียว');
   ok(A.tab('ใบสมัคร').length === 0, 'ข้อมูลผิดไม่ถูกบันทึก');
-  const g = A.call('submit', app({ school: '=HYPERLINK("http://x")', events: [{ id: 'thai', students: [S('สมชาย -')], coaches: ['ครู ดี'] }] }));
+  bad({ school: '=HYPERLINK("http://x")' }, /ลิงก์/, 'ลิงก์ในชื่อโรงเรียน'); bad({ school: 'ทดสอบ แจกฟรี bit.ly/abc' }, /ลิงก์/, 'ลิงก์ย่อในชื่อโรงเรียน');
+  const g = A.call('submit', app({ school: '=SUM(1)+ทดสอบ', events: [{ id: 'thai', students: [S('สมชาย -')], coaches: ['ครู ดี'] }] }));
   ok(g.ok && g.app.school.indexOf('โรงเรียน=') === 0 && g.app.events[0].students[0].name === 'สมชาย -', 'ชื่อโรงเรียนไม่กลายเป็นสูตร นามสกุลขีดใช้ได้', g);
-  const t = A.call('submit', app({ school: 'โรงเรียนทดสอบไทย', people: [{ name: 'สมใจ รักเรียน', phone: '๐๘๑-๒๓๔-๕๖๗๘' }] })); ok(t.app.people[0].phone === '0812345678', 'เลขไทยในเบอร์', t);
+  const t = A.call('submit', app({ school: 'โรงเรียนทดสอบไทย', people: [{ name: 'สมใจ รักเรียน', phone: '๐๘๑-๒๓๔-๕๖๗๘', email: ' Somjai.R๑@Example.COM ' }] })); ok(t.app.people[0].phone === '0812345678' && t.app.people[0].email === 'somjai.r1@example.com', 'เลขไทยในเบอร์และอีเมล ตัดช่องว่าง ทำเป็นตัวพิมพ์เล็ก', t);
 }
 /* ---- ทีม แก้ไข และเปิดดู ---- */
 {
@@ -94,7 +95,7 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   A.state.sheets['ผู้แข่งขัน'][0].push('ลำดับจับสลาก'); A.state.sheets['ผู้แข่งขัน'].slice(1).forEach((x, i) => { x[14] = 'z' + i; });
   A.state.sheets['ผู้แข่งขัน'][1][7] = 'แก้ในชีต';
   ok(A.call('login', { no: 'PN69-001', phone: '0812345678' }).app.events.some(e => e.students.some(s => s.name.startsWith('แก้ในชีต'))), 'แก้ชื่อในชีตแล้วเว็บเห็น');
-  const u = app({ no: 'PN69-001', phone: '0812345678', rev: 0, nonce: 'u1', people: [{ name: 'ครูใหม่ คนดี', phone: '0899999999' }, { name: 'ครูสอง คนดี', phone: '021234567' }], events: [{ id: 'carving', students: team.slice(0, 3), coaches: ['ครู หนึ่งใจ'] }, { id: 'thai', students: [S('คนใหม่ มาแล้ว')], coaches: ['ครู ไทย'] }] });
+  const u = app({ no: 'PN69-001', phone: '0812345678', rev: 0, nonce: 'u1', people: [{ name: 'ครูใหม่ คนดี', phone: '0899999999', email: 'new@example.com' }, { name: 'ครูสอง คนดี', phone: '021234567' }], events: [{ id: 'carving', students: team.slice(0, 3), coaches: ['ครู หนึ่งใจ'] }, { id: 'thai', students: [S('คนใหม่ มาแล้ว')], coaches: ['ครู ไทย'] }] });
   const R = A.call('update', u); ok(R.ok && R.app.rev === 1 && R.app.events.map(e => e.id).join() === 'thai,carving' && R.app.people.length === 2, 'แก้ไขสำเร็จ', R);
   ok(A.tab('ผู้แข่งขัน').length === 4 && A.tab('ผู้แข่งขัน')[0]['ลำดับจับสลาก'] === 'z0', 'แถวเกินถูกลบ คอลัมน์ที่เพิ่มเองยังอยู่', A.tab('ผู้แข่งขัน'));
   ok(A.tab('ใบสมัคร')[0]['เบอร์โทร 2'] === '021234567' && A.tab('ใบสมัคร')[0]['วันเวลาที่ส่ง'] instanceof Date, 'แถวใบสมัครหลังแก้', A.tab('ใบสมัคร')[0]);
@@ -119,8 +120,8 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
 /* ---- ยกเลิก เจ้าหน้าที่ กันเดา ลบทดสอบ ---- */
 {
   const now = { ...T0 }, A = boot(now); A.call('submit', app()); A.call('submit', app({ school: 'วัดจริง', events: [{ id: 'math', students: [S('สมชาย ใจดี')], coaches: ['ครู ดี'] }] }));
-  A.state.sheets['ใบสมัคร'][1][11] = 'ยกเลิก';
-  const sh = A.env.SpreadsheetApp.getActive().getSheetByName('ใบสมัคร'); A.g.onEdit({ range: sh.getRange(2, 12) });
+  const at = A.g.HEAD.APP.indexOf('สถานะ'); A.state.sheets['ใบสมัคร'][1][at] = 'ยกเลิก';
+  const sh = A.env.SpreadsheetApp.getActive().getSheetByName('ใบสมัคร'); A.g.onEdit({ range: sh.getRange(2, at + 1) });
   ok(A.tab('ผู้แข่งขัน').filter(r => r['สถานะ'] === 'ยกเลิก').length === 2 && A.call('quota', { school: 'ทดสอบหนึ่ง' }).apps === 0, 'ยกเลิกแล้วไม่นับโควตา');
   ok(A.call('login', { no: 'PN69-001', phone: '0812345678' }).canEdit === false, 'ใบที่ยกเลิกแก้ไม่ได้');
   ok(A.call('staff', { code: 'x' }).code === 'auth', 'รหัสผิด'); const s = A.call('staff', { code: A.code.toLowerCase() }); ok(s.ok && s.apps.length === 2 && s.apps[1].school === 'โรงเรียนวัดจริง', 'เจ้าหน้าที่เห็นทุกใบ', s);
@@ -132,6 +133,82 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   A.env._answer = 'OK'; A.env._alerts = []; A.g.askClearTests(); ok(A.env._alerts[1] === 'ลบใบสมัครทดสอบแล้ว 1 ใบ' && A.tab('ใบสมัคร').length === 1 && A.tab('ใบสมัคร')[0]['โรงเรียน'] === 'โรงเรียนวัดจริง' && A.tab('บันทึกการใช้งาน').every(r => r['เลขที่ใบสมัคร'] !== 'PN69-003'), 'เมนูลบ: กดตกลงแล้วลบเฉพาะใบทดสอบ', A.env._alerts);
   A.env._busy = true; ok(A.call('submit', app()).code === 'busy', 'ระบบไม่ว่าง'); A.env._busy = false;
   const before = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === before, 'ติดตั้งซ้ำไม่ทับข้อมูล');
+}
+/* ---- อีเมลที่กรอก ---- */
+{
+  const A = boot({ ...T0 }), P = email => ({ people: [{ name: 'สมใจ รักเรียน', phone: '0812345678', email }] });
+  [[undefined, /กรอกอีเมล/], ['', /กรอกอีเมล/], ['somjai', /ไม่ถูกต้อง/], ['somjai@gmail', /ไม่ถูกต้อง/], ['สมใจ@gmail.com', /ไม่ถูกต้อง/], ['a@b.com,c@d.com', /ไม่ถูกต้อง/], ['a..b@gmail.com', /ไม่ถูกต้อง/], ['.a@gmail.com', /ไม่ถูกต้อง/], ['a@-x.com', /ไม่ถูกต้อง/], ['a@gmail.com\r\nBcc: x@y.com', /ไม่ถูกต้อง/], ['x'.repeat(100) + '@gmail.com', /ไม่ถูกต้อง/]]
+    .forEach(([v, re]) => { const r = A.call('submit', app(P(v))); ok(!r.ok && r.code === 'invalid' && re.test(r.error), 'อีเมลผิด ' + v, r); });
+  ok(!A.env._mail && A.tab('ใบสมัคร').length === 0, 'อีเมลผิดไม่บันทึกและไม่ส่ง');
+  const two = A.call('submit', app({ people: [{ name: 'สมใจ รักเรียน', phone: '0812345678', email: 'a.b-c_d+1@sub.example.co.th' }, { name: 'ครูสอง คนดี', phone: '021234567', email: 'bad@' }] })); ok(two.code === 'invalid', 'อีเมลคนที่ 2 ผิด', two);
+  ok(['ทดสอบ', 'วัดบางโคล่ (ประชานุกูล)', 'St. Mark International', 'เซนต์โยเซฟ บางนา', 'A.B.C. School'].every(s => !A.g.link_(s)) && ['www.x', 'x.com', 'https://x', 'ไปที่ abc.co.th', 't.me/x'].every(s => A.g.link_(s)), 'แยกชื่อจริงกับลิงก์');
+}
+/* ---- ส่งอีเมลยืนยัน ---- */
+{
+  const now = { ...T0 }, A = boot(now), a = app(), r = A.call('submit', a), m = (A.env._mail || [])[0];
+  ok(r.mail && r.mail.state === 'sent' && r.mail.to.join() === 'somjai@example.com' && A.env._mail.length === 1, 'สมัครแล้วส่งอีเมล', r.mail);
+  ok(m.to === 'somjai@example.com' && m.subject === 'ได้รับใบสมัครแล้ว เลขที่ PN69-001 พรตนิทรรศ 69 โรงเรียนทดสอบหนึ่ง' && !m.cc && !m.bcc, 'ผู้รับและหัวเรื่อง', [m.to, m.subject]);
+  ['PN69-001', '081-234-5678', 'ตอบปัญหาภาษาไทย', 'สมชาย ใจดี', 'สมหญิง ดีงาม', 'นายครู ขยันสอน', 'คุณครูสมใจ รักเรียน', 'https://watpolprot-cloud.github.io/prot-nithat-69/#/check/PN69-001', 'วันพุธที่ 20 มกราคม 2570', 'วันพุธที่ 27 มกราคม 2570'].forEach(k => ok(m.htmlBody.includes(k) && m.body.includes(k), 'ในอีเมลมี ' + k));
+  const f = m.attachments[0]; ok(m.attachments.length === 1 && f.name === 'ใบสมัคร-PN69-001.pdf' && f.type === 'application/pdf' && /^%PDF-1\.4\n/.test(f.data) && /%%EOF\n$/.test(f.data) && /^[\x00-\x7f]*$/.test(f.data), 'แนบไฟล์ PDF', [f.name, f.type, f.data.length]);
+  ok(/^ส่งแล้ว 5 ม\.ค\. 2570 เวลา 10\.00 น\.$/.test(A.tab('ใบสมัคร')[0]['อีเมลยืนยัน']) && A.tab('ใบสมัคร')[0]['อีเมล 1'] === 'somjai@example.com', 'ชีตบันทึกอีเมลและผลการส่ง', A.tab('ใบสมัคร')[0]);
+  ok(A.call('submit', a).mail.state === 'sent' && A.env._mail.length === 1, 'กดส่งซ้ำไม่ส่งอีเมลซ้ำ');
+  const u = app({ no: 'PN69-001', phone: '0812345678', rev: 0, nonce: 'e1', people: [{ name: 'นางสาวสมใจ รักเรียน', phone: '0812345678', email: 'somjai@example.com' }, { name: 'ครูสอง คนดี', phone: '021234567', email: 'two@example.com' }] }), R = A.call('update', u), n = A.env._mail[1];
+  ok(R.mail.state === 'sent' && n.to === 'somjai@example.com,two@example.com' && /^บันทึกการแก้ไขใบสมัครแล้ว เลขที่ PN69-001/.test(n.subject) && n.body.includes('คุณครูสมใจ รักเรียน และคุณครูสอง คนดี'), 'แก้ไขแล้วส่งถึงทั้ง 2 คน', [R.mail, n && n.subject]);
+  ok(A.call('update', Object.assign({}, u)).ok && A.env._mail.length === 2, 'แก้ไขส่งซ้ำรหัสเดิมไม่ส่งอีเมลซ้ำ');
+  const g = A.call('mail', { no: 'PN69-001', phone: '021234567', nonce: 'm1' }); ok(g.ok && g.mail.state === 'sent' && A.env._mail.length === 3, 'ขอส่งอีกครั้ง', g);
+  ok(A.call('mail', { no: 'PN69-001', phone: '021234567', nonce: 'm1' }).ok && A.env._mail.length === 3, 'ขอส่งซ้ำเพราะเน็ตหลุดไม่ส่งซ้ำ');
+  ok(A.call('mail', { no: 'PN69-001', phone: '0811111111', nonce: 'm2' }).code === 'auth' && A.env._mail.length === 3, 'เบอร์ผิดขอส่งไม่ได้');
+  A.env._mailError = 'Invalid email: somjai@example.com'; const e = A.call('mail', { no: 'PN69-001', phone: '0812345678', nonce: 'm3' }); ok(e.ok && e.mail.state === 'fail' && /ตรวจที่อยู่อีเมล/.test(e.mail.msg) && A.tab('ใบสมัคร')[0]['อีเมลยืนยัน'] === 'ส่งไม่สำเร็จ' && A.tab('บันทึกการใช้งาน').some(x => x['การทำงาน'] === 'ส่งอีเมลไม่สำเร็จ'), 'ส่งไม่ได้แจ้งให้ตรวจที่อยู่', e);
+  const s = A.call('submit', app({ school: 'ทดสอบสอง' })); ok(s.ok && s.app.no === 'PN69-002' && s.mail.state === 'fail', 'อีเมลมีปัญหา ใบสมัครยังบันทึก', s); A.env._mailError = boot.err = '';
+  const same = A.call('submit', app({ school: 'ทดสอบสาม', people: [{ name: 'สมใจ รักเรียน', phone: '0812345678', email: 'x@example.com' }, { name: 'ครูสอง คนดี', phone: '021234567', email: 'X@example.com' }] })); ok(same.mail.to.length === 1 && A.env._mail[3].to === 'x@example.com', 'สองคนใช้อีเมลเดียวกันส่งฉบับเดียว', same.mail);
+  let last; for (let i = 0; i < 14; i++) last = A.call('mail', { no: 'PN69-003', phone: '0812345678', nonce: 'r' + i }); ok(last.mail.state === 'fail' && /กล่องจดหมายขยะ/.test(last.mail.msg) && A.env._mail.filter(x => x.to === 'x@example.com').length === A.g.MAIL.same, 'ที่อยู่เดียวกันมีเพดานจำนวนฉบับ', last);
+  A.state.sheets['ใบสมัคร'][1][A.g.HEAD.APP.indexOf('สถานะ')] = 'ยกเลิก'; ok(A.call('mail', { no: 'PN69-001', phone: '0812345678', nonce: 'm9' }).code === 'closed', 'ใบที่ยกเลิกขอส่งไม่ได้');
+  const st = A.call('staff', { code: A.code }).apps; ok(st[1].mail === 'ส่งไม่สำเร็จ' && st[0].people[1].email === 'two@example.com', 'เจ้าหน้าที่เห็นอีเมลและผลการส่ง', st[1]);
+}
+/* ---- ครบจำนวนต่อวัน แล้วส่งต่อเอง ---- */
+{
+  const now = { ...T0 }, A = boot(now); A.env._quota = 10; const r = A.call('submit', app());
+  ok(r.ok && r.mail.state === 'wait' && /วันถัดไป/.test(r.mail.msg) && !A.env._mail && A.tab('ใบสมัคร')[0]['อีเมลยืนยัน'] === 'รอส่ง', 'เหลือไว้ให้ระบบอื่น จึงรอส่ง', r.mail);
+  A.env.clearCache(); A.call('info'); ok(!A.env._mail, 'ยังไม่มีโควตา ยังไม่ส่ง');
+  A.env._quota = 100; now.t += 86400e3; A.env.clearCache(); A.call('info'); ok(A.env._mail && A.env._mail.length === 1 && /PN69-001/.test(A.env._mail[0].subject) && /^ส่งแล้ว 6 ม\.ค\./.test(A.tab('ใบสมัคร')[0]['อีเมลยืนยัน']), 'มีโควตาแล้วส่งเอง', A.tab('ใบสมัคร')[0]);
+  A.env.clearCache(); A.call('info'); ok(A.env._mail.length === 1, 'ส่งแล้วไม่ส่งซ้ำ');
+  A.state.props.mail = '2027-01-06|60'; ok(A.call('submit', app({ school: 'ทดสอบสอง' })).mail.state === 'wait', 'ครบเพดานของระบบนี้');
+  A.env._mailError = 'Service invoked too many times for one day: email.'; A.state.props.mail = ''; ok(A.call('submit', app({ school: 'ทดสอบสาม' })).mail.state === 'wait', 'Google แจ้งว่าครบโควตา'); A.env._mailError = boot.err = '';
+  A.env._answer = 'NO'; A.env._alerts = []; A.g.askMail(); ok(/ส่งแล้ว 1 ใบ {2}ยังไม่ได้ส่ง 2 ใบ/.test(A.env._alert) && A.env._mail.length === 1, 'เมนูอีเมล: ดูจำนวนอย่างเดียว', A.env._alerts);
+  A.env._answer = 'OK'; A.env._alerts = []; A.g.askMail(); ok(A.env._alerts[1] === 'ส่งแล้ว 2 จาก 2 ใบ' && A.env._mail.length === 3, 'เมนูอีเมล: ส่งใบที่ค้าง', A.env._alerts);
+  A.env._alerts = []; A.g.askMail(); ok(A.env._alerts.length === 1 && /ยังไม่ได้ส่ง 0 ใบ/.test(A.env._alert), 'เมนูอีเมล: ไม่มีใบค้าง');
+}
+/* ---- ชีตเดิมที่ยังไม่มีคอลัมน์อีเมล ---- */
+{
+  const old = ['เลขที่ใบสมัคร', 'วันเวลาที่ส่ง', 'แก้ไขล่าสุด', 'โรงเรียน', 'ผู้ประสานงาน 1', 'เบอร์โทร 1', 'ผู้ประสานงาน 2', 'เบอร์โทร 2', 'จำนวนรายการ', 'จำนวนนักเรียน', 'รายการที่สมัคร', 'สถานะ', 'หมายเหตุเจ้าหน้าที่', 'แก้ไขครั้งที่', 'รหัสการส่ง'];
+  const now = { ...T0 }, A = boot(now); A.call('submit', app({ people: [{ name: 'สมใจ รักเรียน', phone: '0812345678', email: 'a@example.com' }, { name: 'ครูสอง คนดี', phone: '021234567' }] }));
+  const row = A.tab('ใบสมัคร')[0]; A.state.sheets['ใบสมัคร'] = [old.concat('คอลัมน์ที่เพิ่มเอง'), old.map(h => row[h]).concat('ของเดิม')]; A.env.clearCache(); A.env._mail = [];
+  const V = A.call('login', { no: 'PN69-001', phone: '0812345678' }); ok(V.ok && V.app.people[0].email === '' && V.app.people.length === 2, 'ใบเก่าไม่มีอีเมลยังเปิดได้', V);
+  ok(A.call('mail', { no: 'PN69-001', phone: '0812345678', nonce: 'q1' }).code === 'invalid', 'ใบเก่าไม่มีอีเมล ขอส่งไม่ได้'); ok(A.call('submit', app({ school: 'ทดสอบก่อนซ่อม' })).mail.state === 'sent' && A.env._mail.length === 1, 'ยังไม่ซ่อมแท็บก็สมัครและส่งอีเมลได้');
+  A.g.setup(); const h = A.state.sheets['ใบสมัคร'][0], t = A.tab('ใบสมัคร')[0];
+  ok(JSON.stringify(h) === JSON.stringify(A.g.HEAD.APP.concat('คอลัมน์ที่เพิ่มเอง')), 'ซ่อมแท็บแล้วหัวคอลัมน์ครบและเรียงถูก', h);
+  ok(old.every(k => String(t[k]) === String(row[k])) && t['คอลัมน์ที่เพิ่มเอง'] === 'ของเดิม' && t['อีเมล 1'] === '' && t['อีเมลยืนยัน'] === '', 'ข้อมูลเดิมไม่เลื่อนช่อง', t);
+  ok(A.state.sheets['สรุป'][1][1] === "=COUNTIFS('ใบสมัคร'!A2:A,\"PN*\",'ใบสมัคร'!N2:N,\"<>ยกเลิก\")", 'สูตรสรุปชี้คอลัมน์สถานะใหม่', A.state.sheets['สรุป'][1]);
+  const again = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === again, 'ซ่อมซ้ำไม่เพิ่มคอลัมน์อีก');
+  const U = A.call('update', app({ no: 'PN69-001', phone: '0812345678', rev: 0, nonce: 'q2', people: [{ name: 'สมใจ รักเรียน', phone: '0812345678', email: 'late@example.com' }] })); ok(U.ok && U.app.people[0].email === 'late@example.com' && A.env._mail.length === 2 && A.tab('ใบสมัคร')[0]['คอลัมน์ที่เพิ่มเอง'] === 'ของเดิม', 'ใบเก่าแก้ไขเพิ่มอีเมลได้', U);
+}
+/* ---- ไฟล์ใบสมัคร PDF ---- */
+{
+  const A = boot({ ...T0 }), g = A.g;
+  D.events.forEach(e => ok(g.FORMAL[e.id] === e.formal.replace(/ \([^)]*[\u3040-\u9fff][^)]*\)/, ''), 'ชื่อเต็มใน Mail.gs ตรงกับเว็บ ' + e.id, [g.FORMAL[e.id], e.formal]));
+  ok(g.CONTEST.full === D.fullName && g.CONTEST.school === D.school && g.CONTEST.date === D.eventDate, 'ชื่องานและวันแข่งขันตรงกับเว็บ', g.CONTEST);
+  [['ที่', ['e17', 'e35', 'e48']], ['ป่า', ['e1b', 'e48.1', 'e32']], ['ก่อน', ['e01', 'e48.2', 'e2d', 'e19']], ['น้ำ', ['e19', 'e49', 'e33']], ['ญาณ', ['e0d', 'e32', 'e13']], ['ปี่', ['e1b', 'e35.1', 'e48.3']], ['ฐิ', ['e10', 'e34']], ['กฎุ', ['e01', 'e0e.1', 'e38.1']]]
+    .forEach(([s, want]) => { const got = g.shape_(s); ok(got.join() === want.join(), 'จัดรูปอักษร ' + s, got); });
+  const check = pdf => {                                 // โครงไฟล์ PDF: ตำแหน่งวัตถุในสารบัญต้องตรง และความยาวเนื้อหาต้องตรง
+    const at = +pdf.match(/startxref\n(\d+)\n%%EOF\n$/)[1], T = pdf.slice(at).split('\n'), n = +T[1].split(' ')[1]; let good = T[0] === 'xref';
+    for (let i = 1; i < n; i++) good = good && pdf.substr(+T[2 + i].slice(0, 10), String(i).length + 6) === i + ' 0 obj';
+    pdf.replace(/\/Length (\d+)>>\nstream\n/g, (q, len, pos) => { good = good && pdf.substr(pos + q.length + +len, 10) === '\nendstream'; });
+    return good;
+  };
+  const max = ev => Array.from({ length: ev.quota * ev.size }, (_, i) => S('เด็กชื่อยาวมากคนที่' + 'กขคงจฉชซฌญฎฏ'[i] + ' นามสกุลยาวพอสมควร' + 'กขคงจฉชซฌญฎฏ'[i] + ev.id.replace(/./g, 'ก'), ev.grades[ev.grades.length - 1], ev.sexes[0]));
+  let k = 0; const full = D.events.map(ev => ({ id: ev.id, students: max(ev).map(s => Object.assign(s, { name: s.name + 'กขคงจฉชซฌญฎฏ'[k % 12] })), coaches: ['นางสาวชื่อครู ยาวมากกว่าปกติ', 'นายครูคนที่สอง นามสกุลยาว'], z: k++ }));
+  const r = A.call('submit', app({ school: 'ทดสอบชื่อยาวมากที่สุดเท่าที่จะเป็นไปได้ในพระราชูปถัมภ์สมเด็จพระเจ้าลูกเธอ', events: full })), pdf = r.ok && A.env._mail[0].attachments[0].data;
+  ok(r.ok && check(pdf) && (pdf.match(/\/Type \/Page /g) || []).length >= 4 && pdf.length < 200000, 'สมัครครบ 12 รายการ ไฟล์ PDF หลายหน้าถูกโครงสร้าง', r.ok ? pdf.length : r);
 }
 /* ---- คำตอบจากหน้าตรวจ ---- */
 {
@@ -146,4 +223,4 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   ok(A.call('review', { name: 'ครูผู้ตรวจ', answers: a.slice(0, 1), nonce: 'rv2' }).n === 1 && A.tab('คำตอบหน้าตรวจ').length === 4, 'แก้แล้วส่งใหม่ต่อท้าย');
   const before = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === before, 'ซ่อมแท็บแล้วคำตอบยังอยู่'); ok(A.call('review', { name: 'x', answers: 'abc' }).ok === false, 'ข้อมูลผิดรูปแบบ');
 }
-console.log(`ผ่าน ${pass} ข้อ ไม่ผ่าน ${fail} ข้อ`); if (boot.err) console.log('ERR', boot.err); process.exit(fail ? 1 : 0);
+console.log(`ผ่าน ${pass} ข้อ ไม่ผ่าน ${fail} ข้อ`); if (boot.err) console.log('มีข้อผิดพลาดที่ไม่คาดไว้', boot.err); process.exit(fail ? 1 : 0);

@@ -4,14 +4,15 @@
  *
  * สคริปต์นี้ผูกกับ Google Sheet หนึ่งไฟล์ ทำหน้าที่เป็นที่เก็บใบสมัครของเว็บ (GitHub Pages)
  *   GET  ?api=info            ข้อมูลสาธารณะ (วันปิดรับ สถานที่ เวลา จำนวนที่รับ)
- *   POST {action, data}       quota / submit / login / update / track / find / staff / review
+ *   POST {action, data}       quota / submit / login / update / track / find / mail / staff / review
+ * อีเมลยืนยันและไฟล์ใบสมัคร PDF อยู่ใน Mail.gs ฟอนต์และตราสำหรับ PDF อยู่ใน PdfData.gs
  *
  * แก้รายชื่อ สถานที่ เวลา หรือวันปิดรับในชีตได้โดยตรง เว็บจะแสดงตามชีต
- * ห้ามเปลี่ยนชื่อแท็บและชื่อหัวคอลัมน์ (เพิ่มคอลัมน์ใหม่ต่อท้าย หรือสลับลำดับคอลัมน์ได้)
+ * ห้ามเปลี่ยนชื่อแท็บและชื่อหัวคอลัมน์ (เพิ่มคอลัมน์ใหม่ หรือสลับลำดับคอลัมน์ได้ แล้วเลือกเมนู ติดตั้งหรือซ่อมแท็บ เพื่อปรับแท็บสรุป)
  *
  * @OnlyCurrentDoc
  */
-var VERSION = '1.1.1';
+var VERSION = '1.2.0';
 var PREFIX = 'PN69-';
 var SITE = 'https://watpolprot-cloud.github.io/prot-nithat-69/';
 
@@ -19,7 +20,7 @@ var TAB = { SET: 'ตั้งค่า', EVENT: 'รายการแข่ง
 
 var HEAD = {
   EVENT: ['รหัส', 'ลำดับ', 'กลุ่มสาระ', 'รายการ', 'ประเภท', 'คนต่อทีม', 'รับโรงเรียนละ', 'ระดับชั้น', 'คำนำหน้าที่รับ', 'สถานที่', 'เวลาแข่งขัน', 'ครูผู้ประสานงาน', 'เปิดรับ'],
-  APP: ['เลขที่ใบสมัคร', 'วันเวลาที่ส่ง', 'แก้ไขล่าสุด', 'โรงเรียน', 'ผู้ประสานงาน 1', 'เบอร์โทร 1', 'ผู้ประสานงาน 2', 'เบอร์โทร 2', 'จำนวนรายการ', 'จำนวนนักเรียน', 'รายการที่สมัคร', 'สถานะ', 'หมายเหตุเจ้าหน้าที่', 'แก้ไขครั้งที่', 'รหัสการส่ง'],
+  APP: ['เลขที่ใบสมัคร', 'วันเวลาที่ส่ง', 'แก้ไขล่าสุด', 'โรงเรียน', 'ผู้ประสานงาน 1', 'เบอร์โทร 1', 'อีเมล 1', 'ผู้ประสานงาน 2', 'เบอร์โทร 2', 'อีเมล 2', 'จำนวนรายการ', 'จำนวนนักเรียน', 'รายการที่สมัคร', 'สถานะ', 'อีเมลยืนยัน', 'หมายเหตุเจ้าหน้าที่', 'แก้ไขครั้งที่', 'รหัสการส่ง'],
   STU: ['เลขที่ใบสมัคร', 'โรงเรียน', 'รหัสรายการ', 'รายการ', 'ทีม', 'ลำดับ', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ชั้น', 'ครูผู้ฝึกซ้อม 1', 'ครูผู้ฝึกซ้อม 2', 'ลิงก์ Backing Track', 'สถานะ'],
   SCHOOL: ['ชื่อโรงเรียน', 'หมายเหตุ'],
   LOG: ['วันเวลา', 'การทำงาน', 'เลขที่ใบสมัคร', 'รายละเอียด'],
@@ -60,7 +61,7 @@ function doPost(e) {
 
 function route_(action, d) {
   try {
-    var fn = { info: info_, quota: quota_, submit: submit_, login: login_, update: update_, track: track_, find: find_, staff: staff_, review: review_ }[action];
+    var fn = { info: info_, quota: quota_, submit: submit_, login: login_, update: update_, track: track_, find: find_, mail: resend_, staff: staff_, review: review_ }[action];
     if (!fn) throw no_('ไม่รู้จักคำสั่งนี้', 'invalid');
     var out = fn(d); out.ok = true; return out;
   } catch (x) {
@@ -76,6 +77,7 @@ function no_(msg, code, extra) { var e = new Error(msg); e.user = true; e.code =
 function info_() {
   var c = CacheService.getScriptCache(), hit = c.get('info');
   if (hit) return JSON.parse(hit);
+  mailQueue_();
   var s = settings_(), out = {
     version: VERSION, state: state_(s), closeAt: iso_(s.closeAt), trackCloseAt: iso_(s.trackCloseAt), phone: s.phone, notice: s.notice,
     schools: table_('SCHOOL').rows.map(function (r) { return clean_(r['ชื่อโรงเรียน'], 100); }).filter(String).slice(0, 500),
@@ -157,7 +159,16 @@ function digits_(s) { return arabic_(s).replace(/\D/g, ''); }
 function name_(s, what) {
   s = clean_(s, 90);
   if (s.split(' ')[0].length < 2 || s.indexOf(' ') < 0) throw no_('กรอกชื่อและนามสกุล' + what + 'ให้ครบ', 'invalid');
-  if (/[^\u0E01-\u0E3A\u0E40-\u0E4Ea-zA-Z .'’()\-]/.test(s)) throw no_('ชื่อ' + what + 'มีอักขระที่ใช้ไม่ได้: ' + s, 'invalid');
+  if (/[^\u0E01-\u0E3A\u0E40-\u0E4Ea-zA-Z .'’()\-]/.test(s) || link_(s)) throw no_('ชื่อ' + what + 'มีอักขระที่ใช้ไม่ได้: ' + s, 'invalid');
+  return s;
+}
+/* ชื่อโรงเรียนและชื่อคนถูกส่งต่อในอีเมล จึงห้ามมีลิงก์ */
+function link_(s) { return /:\/\/|www\.|\.(com|net|org|info|biz|xyz|link|site|shop|online|top|app|io|co|cc|me|ly|th)(?![a-z])/i.test(s); }
+function email_(s, need) {
+  s = arabic_(s).replace(/[\s\u200B-\u200D\uFEFF]/g, '').toLowerCase();
+  if (!s && !need) return '';
+  if (!s) throw no_('กรอกอีเมลครูผู้ประสานงาน (ถ้าไม่เห็นช่องอีเมล ให้โหลดหน้านี้ใหม่)', 'invalid');
+  if (s.length > 100 || !/^[a-z0-9_%+\-]+(\.[a-z0-9_%+\-]+)*@([a-z0-9]([a-z0-9\-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(s)) throw no_('อีเมลไม่ถูกต้อง: ' + s.slice(0, 60), 'invalid');
   return s;
 }
 function nameKey_(s) { return clean_(s, 90).replace(/\s/g, ''); }
@@ -176,7 +187,8 @@ function url_(s) {
 function validate_(d) {
   var school = clean_(d.school, 100).replace(/^(โรงเรียน|ร\.\s*ร\.|รร\.?)\s*/, '');
   if (school.length < 3) throw no_('กรอกชื่อโรงเรียน', 'invalid');
-  var people = (d.people || []).slice(0, 2).map(function (p) { return { name: name_(p.name, 'ผู้ประสานงาน'), phone: phone_(p.phone) }; });
+  if (link_(school)) throw no_('ชื่อโรงเรียนใส่ลิงก์ไม่ได้', 'invalid');
+  var people = (d.people || []).slice(0, 2).map(function (p, i) { return { name: name_(p.name, 'ผู้ประสานงาน'), phone: phone_(p.phone), email: email_(p.email, i === 0) }; });
   if (!people.length) throw no_('กรอกชื่อและเบอร์โทรศัพท์ผู้ประสานงาน', 'invalid');
   var E = {}, once = {}, one = {}, list = [];
   eventList_().forEach(function (e) { E[e.id] = e; });
@@ -233,7 +245,7 @@ function locked_(fn) {
 function submit_(d) {
   mustOpen_(settings_());
   var v = validate_(d), nonce = clean_(d.nonce, 40);
-  return locked_(function () {
+  var out = locked_(function () {
     var t = table_('APP'), stu = table_('STU');
     var dup = nonce && t.rows.filter(function (r) { return r['รหัสการส่ง'] === nonce; })[0];
     if (dup) return { app: readApp_(dup['เลขที่ใบสมัคร'], t, stu) };
@@ -248,12 +260,14 @@ function submit_(d) {
     log_('ส่งใบสมัคร', no, v.list.length + ' รายการ');
     return { app: readApp_(no, t, stu) };
   });
+  out.mail = mail_(out.app);
+  return out;
 }
 
 function appRow_(no, v, more) {
   var o = {
-    'เลขที่ใบสมัคร': no, 'โรงเรียน': v.school, 'ผู้ประสานงาน 1': v.people[0].name, 'เบอร์โทร 1': "'" + v.people[0].phone,
-    'ผู้ประสานงาน 2': v.people[1] ? v.people[1].name : '', 'เบอร์โทร 2': v.people[1] ? "'" + v.people[1].phone : '',
+    'เลขที่ใบสมัคร': no, 'โรงเรียน': v.school, 'ผู้ประสานงาน 1': v.people[0].name, 'เบอร์โทร 1': "'" + v.people[0].phone, 'อีเมล 1': v.people[0].email,
+    'ผู้ประสานงาน 2': v.people[1] ? v.people[1].name : '', 'เบอร์โทร 2': v.people[1] ? "'" + v.people[1].phone : '', 'อีเมล 2': v.people[1] ? v.people[1].email : '',
     'จำนวนรายการ': v.list.length, 'จำนวนนักเรียน': v.list.reduce(function (n, x) { return n + x.students.length; }, 0),
     'รายการที่สมัคร': v.list.map(function (x) { return x.e.name; }).join(', ')
   };
@@ -286,7 +300,7 @@ function readApp_(no, app, stu) {
   return {
     no: no, school: String(a['โรงเรียน']), status: String(a['สถานะ'] || STATUS.NEW), rev: Number(a['แก้ไขครั้งที่']) || 0,
     sentAt: stamp_(a['วันเวลาที่ส่ง']), updatedAt: stamp_(a['แก้ไขล่าสุด']),
-    people: [1, 2].map(function (i) { return { name: String(a['ผู้ประสานงาน ' + i] || ''), phone: phoneCell_(a['เบอร์โทร ' + i]) }; }).filter(function (p) { return p.name; }),
+    people: [1, 2].map(function (i) { return { name: String(a['ผู้ประสานงาน ' + i] || ''), phone: phoneCell_(a['เบอร์โทร ' + i]), email: String(a['อีเมล ' + i] || '').trim() }; }).filter(function (p) { return p.name; }),
     events: Object.keys(by).sort(function (x, y) { return order[x] - order[y]; }).map(function (id) {
       var L = by[id].sort(function (x, y) { return x['ลำดับ'] - y['ลำดับ']; });
       return {
@@ -324,7 +338,7 @@ function login_(d) {
 function update_(d) {
   mustOpen_(settings_());
   var v = validate_(d), nonce = clean_(d.nonce, 40);
-  return locked_(function () {
+  var out = locked_(function () {
     var a = auth_(d), rev = Number(a.row['แก้ไขครั้งที่']) || 0;
     if (nonce && a.row['รหัสการส่ง'] === nonce) return { app: readApp_(a.no, a.table) };          // ส่งซ้ำเพราะเน็ตหลุด
     if (a.row['สถานะ'] === STATUS.CANCEL) throw no_('ใบสมัครนี้ถูกยกเลิกแล้ว กรุณาติดต่อเจ้าหน้าที่', 'closed');
@@ -341,6 +355,8 @@ function update_(d) {
     log_('แก้ไขใบสมัคร', a.no, 'ครั้งที่ ' + (rev + 1));
     return { app: readApp_(a.no, a.table, stu) };
   });
+  out.mail = mail_(out.app);
+  return out;
 }
 
 function track_(d) {
@@ -374,7 +390,7 @@ function staff_(d) {
   var app = table_('APP'), stu = table_('STU');
   return {
     at: now_().toISOString(), state: state_(s), closeAt: iso_(s.closeAt),
-    apps: app.rows.filter(function (r) { return r['เลขที่ใบสมัคร']; }).map(function (r) { var a = readApp_(r['เลขที่ใบสมัคร'], app, stu); a.note = String(r['หมายเหตุเจ้าหน้าที่'] || ''); return a; })
+    apps: app.rows.filter(function (r) { return r['เลขที่ใบสมัคร']; }).map(function (r) { var a = readApp_(r['เลขที่ใบสมัคร'], app, stu); a.note = String(r['หมายเหตุเจ้าหน้าที่'] || ''); a.mail = String(r['อีเมลยืนยัน'] || ''); return a; })
   };
 }
 
@@ -444,6 +460,7 @@ function log_(what, no, detail) {          // บันทึกไม่ได�
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('พรตนิทรรศ 69')
     .addItem('ดูลิงก์เว็บและรหัสเจ้าหน้าที่', 'showLinks')
+    .addItem('อีเมลยืนยันการสมัคร', 'askMail')
     .addSeparator()
     .addItem('ลบใบสมัครทดสอบ (โรงเรียนทดสอบ)', 'askClearTests')
     .addItem('ติดตั้งหรือซ่อมแท็บ', 'setup')
@@ -501,6 +518,7 @@ function setup() {
     if (!sh) { sh = ss.insertSheet(TAB[k]); made[k] = true; }
     if (k === 'SUM') return;
     if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, HEAD[k].length).setValues([HEAD[k]]);
+    else addColumns_(sh, k);
     head_(sh, HEAD[k].length);
   });
 
@@ -533,7 +551,7 @@ function setup() {
     var ap = ss.getSheetByName(TAB.APP);
     ap.getRange(2, 2, ap.getMaxRows() - 1, 2).setNumberFormat('d/m/yyyy hh:mm');
     list_(ap.getRange(2, HEAD.APP.indexOf('สถานะ') + 1, ap.getMaxRows() - 1, 1), [STATUS.NEW, STATUS.CHECKED, STATUS.CANCEL]);
-    widths_(ap, [110, 130, 130, 230, 190, 110, 190, 110, 90, 100, 300, 140, 200, 90, 90]);
+    widths_(ap, [110, 130, 130, 230, 190, 110, 220, 190, 110, 220, 90, 100, 300, 140, 190, 200, 90, 90]);
     ap.hideColumns(HEAD.APP.indexOf('รหัสการส่ง') + 1);
   }
   if (made.STU) {
@@ -548,17 +566,35 @@ function setup() {
   CacheService.getScriptCache().remove('info');
 }
 
+/* แท็บเดิมที่ยังไม่มีคอลัมน์ใหม่ แทรกคอลัมน์ให้ตรงตำแหน่งโดยข้อมูลเดิมไม่ขยับข้ามหัวข้อ */
+function addColumns_(sh, key) {
+  HEAD[key].forEach(function (h, i) {
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
+    if (head.indexOf(h) >= 0) return;
+    var at = i ? head.indexOf(HEAD[key][i - 1]) + 1 : 0;
+    if (!at) at = sh.getLastColumn();
+    sh.insertColumnAfter(at);
+    sh.getRange(1, at + 1, sh.getMaxRows(), 1).clearDataValidations().setNumberFormat('General');       // คอลัมน์ใหม่รับรายการให้เลือกมาจากคอลัมน์ซ้าย ต้องล้างก่อน
+    sh.getRange(1, at + 1).setValue(h);
+    sh.setColumnWidth(at + 1, /^อีเมล/.test(h) ? 210 : 140);
+  });
+}
+
 /* COUNTUNIQUE นับ #N/A ของ FILTER ที่ไม่พบแถวเป็น 1 จึงต้องดูจำนวนนักเรียนก่อน */
 function summary_(sh) {
-  var S = "'" + TAB.STU + "'!", n = EVENTS.length, h = 4;
+  var ref = function (key) {                 // ตำแหน่งคอลัมน์อ่านจากหัวคอลัมน์จริง เผื่อมีการเพิ่มหรือสลับคอลัมน์
+    var head = table_(key).head;
+    return function (h) { var i = head.indexOf(h) + 1, c = ''; for (; i > 0; i = Math.floor((i - 1) / 26)) c = String.fromCharCode(65 + (i - 1) % 26) + c; return "'" + TAB[key] + "'!" + c + '2:' + c; };
+  };
+  var A = ref('APP'), S = ref('STU'), n = EVENTS.length, h = 4, on = S('สถานะ') + '<>"' + STATUS.CANCEL + '"', live = ',"<>' + STATUS.CANCEL + '")';
   sh.getRange(1, 1).setValue('สรุปการสมัครแข่งขัน พรตนิทรรศ 69').setFontSize(16).setFontWeight('bold').setFontColor('#3a1d5c');
-  sh.getRange(2, 1, 1, 6).setValues([['ใบสมัคร', "=COUNTIFS('" + TAB.APP + "'!A2:A,\"PN*\",'" + TAB.APP + "'!L2:L,\"<>" + STATUS.CANCEL + '")', 'โรงเรียน', '=IF(F2=0,0,COUNTUNIQUE(FILTER(' + S + 'B2:B,' + S + 'A2:A<>"",' + S + 'N2:N<>"' + STATUS.CANCEL + '")))', 'นักเรียน', '=COUNTIFS(' + S + 'A2:A,"PN*",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")']]);
+  sh.getRange(2, 1, 1, 6).setValues([['ใบสมัคร', '=COUNTIFS(' + A('เลขที่ใบสมัคร') + ',"PN*",' + A('สถานะ') + live, 'โรงเรียน', '=IF(F2=0,0,COUNTUNIQUE(FILTER(' + S('โรงเรียน') + ',' + S('เลขที่ใบสมัคร') + '<>"",' + on + ')))', 'นักเรียน', '=COUNTIFS(' + S('เลขที่ใบสมัคร') + ',"PN*",' + S('สถานะ') + live]]);
   sh.getRange(h, 1, 1, 6).setValues([['ลำดับ', 'รายการ', 'จำนวนโรงเรียน', 'จำนวนนักเรียน', 'จำนวนทีม', 'ครูผู้ประสานงาน']]);
   head_(sh, 6, h);
   sh.getRange(h + 1, 1, n, 6).setValues(EVENTS.map(function (e, i) {
-    var f = S + 'C2:C="' + e[0] + '",' + S + 'N2:N<>"' + STATUS.CANCEL + '"', some = '=IF(D' + (h + 1 + i) + '=0,0,COUNTUNIQUE(FILTER(' + S;
-    return [i + 1, e[2], some + 'B2:B,' + f + ')))', '=COUNTIFS(' + S + 'C2:C,"' + e[0] + '",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")',
-      e[3] === 'ทีม' ? some + 'A2:A&"-"&' + S + 'E2:E,' + f + ')))' : '', "='" + TAB.EVENT + "'!L" + (i + 2)];
+    var f = S('รหัสรายการ') + '="' + e[0] + '",' + on, some = '=IF(D' + (h + 1 + i) + '=0,0,COUNTUNIQUE(FILTER(';
+    return [i + 1, e[2], some + S('โรงเรียน') + ',' + f + ')))', '=COUNTIFS(' + S('รหัสรายการ') + ',"' + e[0] + '",' + S('สถานะ') + live,
+      e[3] === 'ทีม' ? some + S('เลขที่ใบสมัคร') + '&"-"&' + S('ทีม') + ',' + f + ')))' : '', "='" + TAB.EVENT + "'!L" + (i + 2)];
   }));
   widths_(sh, [90, 260, 130, 190, 200, 230]);
 }

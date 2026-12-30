@@ -28,6 +28,7 @@ button{cursor:pointer}
 .skip{position:absolute;left:12px;top:-60px;background:#fff;padding:10px 16px;border-radius:0 0 10px 10px;z-index:100}
 .skip:focus{top:0}
 .nb{white-space:nowrap}
+.eml{overflow-wrap:anywhere}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .noscript{padding:20px;background:var(--bad-50);text-align:center}
 
@@ -349,6 +350,8 @@ input::placeholder,textarea::placeholder{color:#7b6f88;opacity:1}
 input:focus,select:focus,textarea:focus{outline:3px solid rgba(232,119,0,.4);outline-offset:0;border-color:var(--orange)}
 input[aria-invalid=true],.seg[aria-invalid=true]{border-color:var(--bad);background:#fffafa}
 .help{color:var(--ink-2);font-size:16px;margin-top:6px;line-height:1.55}
+.guess .help{color:var(--ink);background:var(--gold-50);border-radius:10px;padding:4px 14px;overflow-wrap:anywhere}
+.guess .btn-text{padding-block:4px;text-decoration:underline;text-underline-offset:4px}
 .er{color:var(--bad);font-weight:600;font-size:16px;margin-top:6px;line-height:1.5;display:flex;gap:7px;align-items:flex-start}
 .er .ic{margin-top:3px;width:1.150em;height:1.150em}
 .two{display:grid;grid-template-columns:minmax(0,1.600fr) minmax(0,1fr);gap:16px 18px}
@@ -606,24 +609,23 @@ input[aria-invalid=true],.seg[aria-invalid=true]{border-color:var(--bad);backgro
   *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 
-/* ---------- พิมพ์ใบสมัคร A4 ---------- */
+/* ---------- พิมพ์ใบสมัคร A4 ใช้ TH Sarabun PSK 16 พอยต์ หัวเรื่อง 20 พอยต์ ---------- */
 #printArea{display:none}
 @media print{
   @page{size:A4;margin:12mm 16mm 12mm}
   html,body{background:#fff}
   body>*{display:none!important}
-  #printArea{display:block!important;font:400 11.500pt/1.5 'Sarabun','TH Sarabun New',sans-serif;color:#000}
+  #printArea{display:block!important}
 }
-.pf{font-family:'Sarabun','TH Sarabun New',sans-serif;color:#000;line-height:1.450}
-.pf img{width:15mm;height:auto;margin:0 auto 1.500mm}
-.pf h1{font:700 14.500pt/1.45 'Sarabun';text-align:center}
-.pf .c{text-align:center;font-weight:700}
+.pf{font:400 16pt/1.200 'TH Sarabun PSK','TH SarabunPSK','TH Sarabun New',sans-serif;color:#000}
+.pf img{width:15mm;height:auto;margin:0 auto 1mm}
+.pf h1{font:inherit;font-weight:700;font-size:20pt;text-align:center;color:#000}
 .pf .m{display:flex;justify-content:space-between;gap:8mm;margin-top:3mm}
-.pf h2{font:700 12pt/1.450 'Sarabun';margin:3mm 0 1mm;color:#000}
-.pf table{width:100%;border-collapse:collapse;font-size:11pt}
-.pf th,.pf td{border:.3mm solid #000;padding:.6mm 2mm;text-align:left;vertical-align:top}
+.pf h2{font:inherit;font-weight:700;margin:3mm 0 .7mm;color:#000}
+.pf table{width:100%;border-collapse:collapse;font-size:16pt;margin-bottom:.7mm}
+.pf th,.pf td{border:.250mm solid #000;padding:.850mm 2mm .1mm;text-align:left;vertical-align:top}
+.pf .ctr{text-align:center}
 .pf th{font-weight:700;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pf .ev{break-inside:avoid;page-break-inside:avoid}
 .pf .end{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;break-inside:avoid;page-break-inside:avoid}
-.pf .sg{margin-top:11mm;flex:none;width:82mm;text-align:center;break-inside:avoid;page-break-inside:avoid}
-.pf .fn{margin-top:6mm;font-size:10pt}
+.pf .sg{margin-top:10mm;flex:none;width:82mm;text-align:center;break-inside:avoid;page-break-inside:avoid}
