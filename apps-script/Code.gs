@@ -11,7 +11,7 @@
  *
  * @OnlyCurrentDoc
  */
-var VERSION = '1.1.0';
+var VERSION = '1.1.1';
 var PREFIX = 'PN69-';
 var SITE = 'https://watpolprot-cloud.github.io/prot-nithat-69/';
 
@@ -378,7 +378,10 @@ function review_(d) {
   return locked_(function () {
     if (!SpreadsheetApp.getActive().getSheetByName(TAB.REVIEW)) reviewTab_();
     var at = now_(), out = { n: L.length, at: at.toISOString() };
-    append_(table_('REVIEW'), L.map(function (r) { r['วันเวลา'] = at; return r; }));
+    append_(table_('REVIEW'), L.map(function (r) {
+      for (var k in r) if (typeof r[k] === 'string' && r[k]) r[k] = "'" + r[k];      // ชีตภาษาไทยแปลง "ศุกร์ 15 ม.ค. 2570" เป็นวันที่ ค.ศ. 2570 เอง จึงต้องบังคับให้เป็นข้อความ
+      r['วันเวลา'] = at; return r;
+    }));
     c.put(key, JSON.stringify(out), 21600);
     return out;
   });

@@ -134,6 +134,7 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   const r = A.call('review', { name: ' ครูผู้ตรวจ  สมมติ ', answers: a, nonce: 'rv1' }), L = A.tab('คำตอบหน้าตรวจ');
   ok(r.ok && r.n === 3 && L.length === 3 && L[0]['ผู้ตอบ'] === 'ครูผู้ตรวจ สมมติ' && L.map(x => x['เทียบกับเว็บ']).join() === 'ตามเว็บ,ต้องปรับเว็บ,ความเห็น', 'บันทึกคำตอบ', [r, L]);
   ok(A.env._formulas.length > 0 && A.env._formulas.indexOf('คำตอบหน้าตรวจ') < 0 && L[1]['รายละเอียดเพิ่มเติม'] === '=HYPERLINK("x")', 'ข้อความคล้ายสูตรไม่กลายเป็นสูตร', A.env._formulas);
+  ok(L[0]['คำตอบ'] === 'ศุกร์ 15 ม.ค. 2570' && L[0]['วันเวลา'] instanceof Date && !isNaN(L[0]['วันเวลา']), 'คำตอบที่เป็นวันที่ต้องอยู่เป็นข้อความเดิม', L[0]);
   ok(A.call('review', { name: 'ครูผู้ตรวจ', answers: a, nonce: 'rv1' }).at === r.at && A.tab('คำตอบหน้าตรวจ').length === 3, 'ส่งซ้ำรหัสเดิมไม่บันทึกซ้ำ');
   ok(A.call('review', { name: 'ครูผู้ตรวจ', answers: a.slice(0, 1), nonce: 'rv2' }).n === 1 && A.tab('คำตอบหน้าตรวจ').length === 4, 'แก้แล้วส่งใหม่ต่อท้าย');
   const before = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === before, 'ซ่อมแท็บแล้วคำตอบยังอยู่'); ok(A.call('review', { name: 'x', answers: 'abc' }).ok === false, 'ข้อมูลผิดรูปแบบ');
