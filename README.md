@@ -7,7 +7,7 @@
 | รับสมัคร | https://watpolprot-cloud.github.io/prot-nithat-69/ | ครูโรงเรียนที่สนใจส่งนักเรียนแข่งขัน |
 | เจ้าหน้าที่ | https://watpolprot-cloud.github.io/prot-nithat-69/staff.html | ครูผู้ประสานงานแต่ละรายการ (ต้องใช้รหัสเจ้าหน้าที่) |
 | ตัวอย่างหน้าเจ้าหน้าที่ | https://watpolprot-cloud.github.io/prot-nithat-69/staff.html?demo | ดูวิธีใช้ก่อนวันจริง รายชื่อทั้งหมดเป็นชื่อสมมติ ไม่ต้องใช้รหัส |
-| รายการที่ขอให้ยืนยัน | https://watpolprot-cloud.github.io/prot-nithat-69/review.html | ผู้ตรวจ ก่อนเปิดรับสมัคร |
+| รายการที่ยืนยันแล้ว | https://watpolprot-cloud.github.io/prot-nithat-69/review.html | ผู้ตรวจ ก่อนเปิดรับสมัคร |
 
 ส่งลิงก์ในกลุ่ม LINE ให้เติม `?openExternalBrowser=1` ต่อท้าย เว็บจะเปิดใน Safari หรือ Chrome ทำให้บันทึกภาพและพิมพ์ใบสมัครได้
 
@@ -18,7 +18,7 @@
 ```
 index.html           หน้ารับสมัคร
 staff.html           หน้าเจ้าหน้าที่
-review.html          รายการที่ขอให้ยืนยัน (ลบได้หลังเปิดรับสมัคร)
+review.html          รายการที่ยืนยันแล้ว (ลบได้หลังเปิดรับสมัคร)
 config.js            ลิงก์หลังบ้าน และสวิตช์แถบ "ฉบับสำหรับตรวจ"
 assets/data.js       รายละเอียดและเกณฑ์การแข่งขันทั้ง 12 รายการ
 apps-script/         โค้ดที่วางใน Google Apps Script

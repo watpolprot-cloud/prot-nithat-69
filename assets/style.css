@@ -242,7 +242,7 @@ body.has-tray .foot{padding-bottom:130px}
 .ev-hero{position:relative;overflow:hidden;border-radius:26px;background:linear-gradient(115deg,var(--tint) 0 60%,transparent 60.150%),var(--c);display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:center;padding:34px 40px;margin-top:6px}
 .ev-hero img{width:300px;height:300px;justify-self:center;margin:-8px 0}
 .ev-g{font-weight:700;color:var(--deep)}
-.ev-hero h1{font-size:clamp(30px,4vw,48px);line-height:1.32;margin-top:6px;color:var(--ink)}
+.ev-hero h1{font-size:clamp(30px,4vw,48px);line-height:1.32;margin-top:6px;color:var(--ink);max-width:13.900em}
 .ev-hero h1 small{display:block;font:600 clamp(18px,1.900vw,22px)/1.5 var(--sans);color:var(--deep)}
 .ev-blurb{margin-top:8px;font-size:18px;max-width:52ch;text-wrap:balance}
 .field{width:100%;max-width:560px;border-radius:18px}

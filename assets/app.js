@@ -109,6 +109,7 @@
     }).join('');
     var q = [
       ['โรงเรียนหนึ่งส่งนักเรียนได้กี่คน', 'ประเภทเดี่ยวส่งได้ไม่เกิน 2 หรือ 3 คนต่อรายการ ประเภททีมส่งได้ไม่เกิน 2 ทีม ทีมละ 3 คน จำนวนของแต่ละรายการแสดงไว้ในหน้ารายละเอียด ถ้าโรงเรียนเดียวกันส่งหลายใบสมัคร ระบบจะนับจำนวนรวมกัน'],
+      ['นักเรียน 1 คนสมัครได้หลายรายการหรือไม่', 'ไม่ได้ นักเรียนสมัครได้คนละ 1 รายการ ถ้าใส่ชื่อเดียวกันในสองรายการ ระบบจะแจ้งให้แก้ก่อนส่ง'],
       ['ส่งใบสมัครแล้วแก้ไขรายชื่อได้หรือไม่', 'แก้ไขได้จนถึง' + UI.dateLong(INFO.closeAt) + ' เปิดหน้า <a href="#/check">ตรวจสอบใบสมัคร</a> แล้วกรอกเลขที่ใบสมัครกับเบอร์โทรศัพท์ผู้ประสานงานที่ให้ไว้ตอนสมัคร'],
       ['ลืมเลขที่ใบสมัครต้องทำอย่างไร', 'เปิดหน้า <a href="#/check">ตรวจสอบใบสมัคร</a> แล้วกด “ลืมเลขที่ใบสมัคร” ระบบค้นให้จากชื่อโรงเรียนกับเบอร์โทรศัพท์ผู้ประสานงาน'],
       ['ยังไม่มีไฟล์ Backing Track สมัครขับร้องเพลงสากลก่อนได้หรือไม่', 'ได้ ส่งรายชื่อก่อน แล้วกลับมาเติมลิงก์ในหน้าตรวจสอบใบสมัครภายใน' + UI.dateLong(INFO.trackCloseAt)],
@@ -185,7 +186,7 @@
     }
     if (name === 'futsal') {
       var L = [['30–35 ครั้ง', 15], ['36–40 ครั้ง', 16], ['41–45 ครั้ง', 17], ['46–50 ครั้ง', 18], ['51–55 ครั้ง', 19], ['56 ครั้งขึ้นไป', 20]];
-      return '<ol class="stage"><li><b>ด่าน 1</b><div><h3>เดาะลูกฟุตซอล</h3><p>จับเวลา 1 นาที ต้องเดาะเกิน 30 ครั้ง จึงจะมีสิทธิ์เข้าร่วมในด่านถัดไป คะแนนเต็ม 20 คะแนน</p>' +
+      return '<ol class="stage"><li><b>ด่าน 1</b><div><h3>เดาะลูกฟุตซอล</h3><p>จับเวลา 1 นาที ต้องเดาะได้ 30 ครั้งขึ้นไป จึงจะมีสิทธิ์เข้าร่วมในด่านถัดไป คะแนนเต็ม 20 คะแนน</p>' +
         '<ul class="ladder">' + L.map(function (x) { return '<li>' + x[0] + '<b>' + x[1] + '</b>คะแนน</li>'; }).join('') + '</ul></div></li>' +
         '<li><b>ด่าน 2</b><div><h3>ยิงประตูโกลหนู</h3><p>ยิงให้เข้าเป้าที่กำหนดจากจุดที่กำหนดไว้ จำนวน 4 ลูก มีระยะ 5, 8 และ 10 คะแนน คะแนนเต็ม 40 คะแนน</p></div></li>' +
         '<li><b>ด่าน 3</b><div><h3>ฟุตซอลลิ่ง</h3><p>ยิงฟุตซอลให้โดนพินโบว์ลิ่ง 10 อันให้ล้ม คนหนึ่งมีโอกาสยิง 2 รอบ รอบละ 2 ครั้ง พินละ 2 คะแนน หากยิงล้มทั้งหมดภายในครั้งแรกจะได้เพิ่ม 5 คะแนน คะแนนเต็ม 40 คะแนน</p></div></li></ol>';
@@ -213,7 +214,7 @@
       '<div class="ev-grid"><article class="rules">' +
       e.sections.map(function (s) {
         var body = s.widget ? widget(s.widget, e) : s.table ? '<table class="mini"><tbody>' + s.table.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>'
-          : '<ol class="num' + (s.items.length === 1 ? ' one' : '') + '">' + s.items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
+          : '<ol class="num' + (s.items.length === 1 ? ' one' : '') + '">' + s.items.map(function (t) { return '<li>' + esc(t.replace('{trackClose}', UI.dateLong(INFO.trackCloseAt))) + '</li>'; }).join('') + '</ol>';
         return '<section><h2>' + esc(s.h) + '</h2>' + body + '</section>';
       }).join('') +
       (sc.length ? '<section><h2>' + (e.scoreHead || 'เกณฑ์การให้คะแนน') + '</h2>' + bars + (e.scoreNote ? '<p class="hint">' + esc(e.scoreNote) + '</p>' : '') + '</section>' : '') +
@@ -222,7 +223,7 @@
       '<p class="hint">' + (e.prizeWord ? 'รางวัลมอบเป็น' + e.prizeWord + ' ' : '') + D.prizeNotes.join(' ') + '</p></section>' +
       '</article><aside class="ev-side"><div class="box"><h2>ข้อมูลการสมัคร</h2><dl class="kv">' +
       kv('user', 'ระดับชั้น', 'ประถมศึกษาปีที่ ' + e.grades[0] + '–' + e.grades[e.grades.length - 1] + (sexText(e) ? '<br>' + sexText(e) : '')) +
-      kv('users', 'ประเภทและจำนวน', typeText(e) + '<br>โรงเรียนละ' + quotaText(e)) +
+      kv('users', 'ประเภทและจำนวน', typeText(e) + '<br>โรงเรียนละ' + quotaText(e) + '<br>นักเรียนสมัครได้คนละ 1 รายการ') +
       kv('clock', 'เวลาที่ใช้แข่งขัน', esc(e.duration)) +
       kv('calendar', 'วันและเวลา', UI.dateMid(D.eventDate) + '<br>' + (e.time ? esc(e.time) : 'เวลา <span class="wait">รอประกาศ</span>')) +
       kv('pin', 'สถานที่', esc(e.place)) +
@@ -307,13 +308,14 @@
     return L;
   }
   function eventProblems(e) {
-    var L = [], x = F.ev[e.id], seen = {}, max = limit(e);
+    var L = [], x = F.ev[e.id], seen = {}, max = limit(e), other = {}, all = picked();
+    all.slice(0, all.indexOf(e)).forEach(function (o) { F.ev[o.id].students.forEach(function (s) { if (filled(s)) other[nkey(s.name)] = o.name; }); });   // นักเรียนสมัครได้คนละ 1 รายการ
     if (max === 0) return [{ id: 'q-' + e.id, ev: e.id, msg: 'โรงเรียนนี้สมัครรายการนี้ครบจำนวนแล้ว กรุณานำรายการนี้ออก' }];
     if (x.students.length > max) L.push({ id: 'q-' + e.id, ev: e.id, msg: 'รายการนี้กรอกได้อีกไม่เกิน ' + max / e.size + ' ' + unit(e) });
     x.students.forEach(function (s, i) {
       var k = e.id + '-' + i, m = nameProblem(s.name);
       if (m) L.push({ id: 'n-' + k, ev: e.id, msg: m });
-      else { var kk = nkey(s.name); if (seen[kk]) L.push({ id: 'n-' + k, ev: e.id, msg: 'ชื่อนี้ซ้ำกับนักเรียนคนก่อนหน้าในรายการนี้' }); seen[kk] = 1; }
+      else { var kk = nkey(s.name); if (seen[kk]) L.push({ id: 'n-' + k, ev: e.id, msg: 'ชื่อนี้ซ้ำกับนักเรียนคนก่อนหน้าในรายการนี้' }); else if (other[kk]) L.push({ id: 'n-' + k, ev: e.id, msg: 'ชื่อนี้อยู่ในรายการ' + other[kk] + 'แล้ว นักเรียนสมัครได้คนละ 1 รายการ' }); seen[kk] = 1; }
       if (e.sexes.indexOf(s.sex) < 0) L.push({ id: 's-' + k, ev: e.id, msg: 'เลือกคำนำหน้า' });
       if (e.grades.indexOf(+s.grade) < 0) L.push({ id: 'g-' + k, ev: e.id, msg: 'เลือกชั้น' });
       if (e.track && UI.clean(s.track) && linkBad(linkFix(s.track))) L.push({ id: 't-' + k, ev: e.id, msg: 'ลิงก์ไม่ถูกต้อง คัดลอกลิงก์แชร์ของไฟล์มาวางทั้งบรรทัด' });
@@ -452,7 +454,7 @@
     var L = picked();
     if (!L.length) { go('apply/1'); return; }
     if (!openAcc || !F.ev[openAcc]) { var f = L.filter(function (e) { return eventProblems(e).length; })[0]; openAcc = f ? f.id : ''; }
-    frame(3, '<div class="panel"><h2>รายชื่อนักเรียนและครูผู้ฝึกซ้อม</h2><p>กรอกทีละรายการ ถ้ามีรายชื่อใน Excel หรือ Word ให้คัดลอกหลายบรรทัดมาวางในช่องชื่อคนแรกได้</p></div>' + L.map(accHtml).join(''),
+    frame(3, '<div class="panel"><h2>รายชื่อนักเรียนและครูผู้ฝึกซ้อม</h2><p>นักเรียนสมัครได้คนละ 1 รายการ ถ้ามีรายชื่อใน Excel หรือ Word ให้คัดลอกหลายบรรทัดมาวางในช่องชื่อคนแรกได้</p></div>' + L.map(accHtml).join(''),
       '<button type="button" class="btn btn-line" data-step="2">' + ic('left') + 'ย้อนกลับ</button><button type="button" class="btn btn-plum" data-act="next">ตรวจทาน' + ic('right') + '</button>');
   }
   var drawing = false;                              // ช่องที่ถูกถอดออกจากหน้าขณะวาดใหม่จะส่ง focusout ตามมา ต้องไม่นำค่าเก่ามาทับ
@@ -466,10 +468,12 @@
     if (old && F.ev[old] && document.getElementById('acc-' + old)) redrawAcc(old);
     if (id) { redrawAcc(id); if (scroll) { var y = document.getElementById('acc-' + id).getBoundingClientRect().top + window.pageYOffset - 88; window.scrollTo(0, y); } }
   }
-  function refreshStatus(id) {
-    var n = document.getElementById('acc-' + id); if (!n) return;
-    $('[data-st]', n).innerHTML = accStatus(EV[id]);
-    if (!eventProblems(EV[id]).length) n.classList.remove('err');
+  function refreshStatus() {                       // ชื่อที่แก้ในรายการหนึ่งอาจทำให้อีกรายการครบหรือไม่ครบ จึงปรับทุกหัวข้อ
+    picked().forEach(function (e) {
+      var n = document.getElementById('acc-' + e.id); if (!n) return;
+      $('[data-st]', n).innerHTML = accStatus(e);
+      if (!eventProblems(e).length) n.classList.remove('err');
+    });
   }
 
   /* ขั้น 4 ตรวจทาน */
@@ -498,12 +502,6 @@
       return '<div class="sum-e">' + img(e.img, 52) + '<div><h3>' + esc(e.name) + '</h3>' + body + '<p>ครูผู้ฝึกซ้อม: ' + x.coaches.map(esc).join(', ') + '</p></div>' + (edit ? '<button type="button" class="btn-text" data-fix="' + e.id + '">' + ic('edit') + 'แก้ไข</button>' : '') + '</div>';
     }).join('') + '</div>';
   }
-  function dupStudents(a) {
-    var m = {}, out = [];
-    a.events.forEach(function (x) { x.students.forEach(function (s) { var k = nkey(s.name); (m[k] = m[k] || { name: s.sex + s.name, ev: [] }).ev.push(EV[x.id].name); }); });
-    Object.keys(m).forEach(function (k) { if (m[k].ev.length > 1) out.push(m[k]); });
-    return out;
-  }
   function peopleHtml(a) {
     return '<dl class="sum-top"><dt>โรงเรียน</dt><dd>' + esc(a.school) + '</dd>' + a.people.map(function (p, i) {
       return '<dt>ผู้ประสานงาน' + (a.people.length > 1 ? 'คนที่ ' + (i + 1) : '') + '</dt><dd>' + esc(p.name) + ' <span class="nb">โทร ' + esc(UI.phoneText(p.phone)) + '</span></dd>';
@@ -511,10 +509,10 @@
   }
   function renderReview() {
     for (var k = 1; k < 4; k++) if (stepProblems(k).length) { go('apply/' + k); return; }
-    var a = toApp(), dup = dupStudents(a);
+    var a = toApp();
     frame(4, '<div class="panel"><div class="sum-h"><h2>โรงเรียนและผู้ประสานงาน</h2><button type="button" class="btn-text" data-step="2">' + ic('edit') + 'แก้ไข</button></div>' + peopleHtml(a) + '</div>' +
       '<div class="panel"><h2>รายการที่ส่งแข่งขัน ' + a.events.length + ' รายการ</h2><p>นักเรียนรวม ' + countStudents(a) + ' คน กรุณาตรวจตัวสะกด เพราะใช้ออกเกียรติบัตร</p>' +
-      (dup.length ? '<div class="note">' + ic('info') + '<div><p><b>มีนักเรียนที่อยู่มากกว่า 1 รายการ</b> กรุณาตรวจว่าเวลาแข่งขันไม่ชนกัน</p>' + dup.map(function (d) { return '<p>' + esc(d.name) + ': ' + d.ev.map(esc).join(', ') + '</p>'; }).join('') + '</div></div>' : '') + eventsHtml(a, true) + '</div>' +
+      eventsHtml(a, true) + '</div>' +
       '<div class="panel"><label class="agree" id="agree"><input type="checkbox" data-agree' + (F.agree ? ' checked' : '') + '><span class="tick">' + ic('check') + '</span><span>ข้าพเจ้ารับรองว่าข้อมูลข้างต้นถูกต้อง และได้รับความยินยอมจากนักเรียนหรือผู้ปกครองแล้ว ให้โรงเรียนพรตพิทยพยัตใช้ข้อมูลนี้เพื่อจัดการแข่งขัน ออกเกียรติบัตร และติดต่อกลับเท่านั้น</span></label>' + errBox('agree') + '<div id="sendErr"></div></div>',
       '<button type="button" class="btn btn-line" data-step="3">' + ic('left') + 'ย้อนกลับ</button><button type="button" class="btn btn-gold btn-lg" data-act="send">' + (F.edit ? 'บันทึกการแก้ไข' : 'ส่งใบสมัคร') + '</button>');
   }
@@ -766,9 +764,9 @@
     if (s) {
       var e = s.getAttribute('data-ev'), st = F.ev[e].students[+s.getAttribute('data-i')];
       if (id.slice(0, 2) === 'n-') st.name = t.value; else if (id.slice(0, 2) === 't-') st.track = t.value; else return;
-      setErr(id, ''); save(); refreshStatus(e); return;
+      setErr(id, ''); save(); refreshStatus(); return;
     }
-    if ((m = t.getAttribute('data-c')) !== null && t.closest('[data-acc]')) { var ce = t.closest('[data-acc]').getAttribute('data-acc'); F.ev[ce].coaches[+m] = t.value; setErr(id, ''); save(); refreshStatus(ce); }
+    if ((m = t.getAttribute('data-c')) !== null && t.closest('[data-acc]')) { var ce = t.closest('[data-acc]').getAttribute('data-acc'); F.ev[ce].coaches[+m] = t.value; setErr(id, ''); save(); refreshStatus(); }
   });
 
   document.addEventListener('change', function (ev) {
@@ -783,7 +781,7 @@
       var e = s.getAttribute('data-ev'), st = F.ev[e].students[+s.getAttribute('data-i')], k = t.name.charAt(0);
       if (k === 's') st.sex = t.value; else st.grade = +t.value;
       $$('label', t.closest('.seg')).forEach(function (l) { l.classList.toggle('on', $('input', l).checked); });
-      setErr(t.name, ''); save(); refreshStatus(e);
+      setErr(t.name, ''); save(); refreshStatus();
     }
   });
 
@@ -829,7 +827,7 @@
     [['s', L[i].sex], ['g', L[i].grade]].forEach(function (p) {
       $$('input[name="' + p[0] + '-' + id + '-' + i + '"]').forEach(function (r) { r.checked = String(r.value) === String(p[1]); r.parentNode.classList.toggle('on', r.checked); });
     });
-    refreshStatus(id);
+    refreshStatus();
   }
 
   document.addEventListener('submit', function (ev) {

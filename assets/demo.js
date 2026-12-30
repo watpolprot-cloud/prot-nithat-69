@@ -25,12 +25,13 @@
   function sampleApps() {
     var D = window.PROT_DATA, B = ['ก้องภพ', 'คุณากร', 'ธนกฤต', 'ปุณณวิช', 'ภูมิพัฒน์', 'อชิระ', 'ณัฐดนัย', 'ศุภกร'], G = ['ขวัญข้าว', 'ชนิดา', 'ณิชา', 'พิมพ์ชนก', 'รมิดา', 'ลลิตา', 'กัญญา', 'อิงฟ้า'], S = ['สมมติ', 'ตัวอย่าง', 'ทดลอง', 'จำลอง', 'สาธิต'], n = 0;
     return [0, 1, 2, 3, 4, 5].map(function (k) {
-      var coach = ['นางสาวสมใจ', 'นายสมศักดิ์', 'นางสมพร', 'นายสมชาย', 'นางสาวสมหมาย', 'นางสมศรี'][k] + ' ตัวอย่าง';
+      var coach = ['นางสาวสมใจ', 'นายสมศักดิ์', 'นางสมพร', 'นายสมชาย', 'นางสาวสมหมาย', 'นางสมศรี'][k] + ' ตัวอย่าง', has = {};
+      var name = function (boy) { for (var i = 0; ; i++) { var t = (boy ? B : G)[((n >> 1) + i) % 8] + ' ' + S[(n + k + (i >> 3)) % 5]; if (!has[t]) { has[t] = 1; return t; } } };   // นักเรียนสมัครได้คนละ 1 รายการ
       return {
         school: 'โรงเรียนตัวอย่าง ' + (k + 1), people: [{ name: coach, phone: '08000000' + (10 + k) }], agree: true, nonce: 'sample-' + k + '-' + Date.now(),
         events: D.events.filter(function (e, i) { return (i * 5 + k * 3) % 7 < 4; }).map(function (e) {
           var L = [], size = e.size * (e.type === 'team' ? 1 + k % 2 : Math.min(e.quota, 1 + (k + e.no) % 3));
-          for (var j = 0; j < size; j++) { var boy = e.sexes.length === 1 || n % 2 === 0; L.push({ sex: boy ? 'ด.ช.' : 'ด.ญ.', name: (boy ? B : G)[(n >> 1) % 8] + ' ' + S[(n + k) % 5], grade: e.grades[n % e.grades.length], track: '' }); n++; }
+          for (var j = 0; j < size; j++) { var boy = e.sexes.length === 1 || n % 2 === 0; L.push({ sex: boy ? 'ด.ช.' : 'ด.ญ.', name: name(boy), grade: e.grades[n % e.grades.length], track: '' }); n++; }
           return { id: e.id, students: L, coaches: [coach] };
         })
       };

@@ -68,6 +68,15 @@ T['ข้อมูลผิดต้องไม่ผ่าน'] = async (open)
   await stu(p, 'futsal', 0, '<img src=x onerror=alert(1)> ทดสอบ'); await p.click('.form-nav > [data-act="next"]'); ok(await p.$('.agree') === null && await p.$('#view img[src="x"]') === null, 'ชื่อที่มีโค้ดไม่ผ่านและไม่ถูกรัน');
 };
 
+T['นักเรียนสมัครได้คนละ 1 รายการ'] = async (open) => {
+  const p = await open({ width: 390, height: 844 }), next = '.form-nav > [data-act="next"]', err = (id) => p.$eval('#e-n-' + id, n => n.hidden ? '' : n.textContent);
+  await pick(p, ['thai', 'social']); await school(p, 'ทดลองห้า', '0855555555'); await stu(p, 'thai', 0, 'ด.ช.ก้องภพ สมมติ ป.4'); await p.click('[data-coach]'); await p.click('[data-act="nextEv"]'); await stu(p, 'social', 0, 'ด.ช.ก้องภพ  สมมติ ป.4'); await p.click('[data-coach]');
+  ok((await p.$$('.acc-s.ok')).length === 1, 'ชื่อเดียวกันสองรายการ หัวข้อที่สองยังไม่ครบ'); await p.click(next); ok(await p.$('.agree') === null && /อยู่ในรายการตอบปัญหาภาษาไทยแล้ว นักเรียนสมัครได้คนละ 1 รายการ/.test(await err('social-0')), 'บอกว่าชื่อนี้อยู่ในรายการใด'); await fits(p, 390, 'แจ้งชื่อซ้ำ');
+  await stu(p, 'social', 0, 'ด.ช.ภูมิ สมมติ ป.4'); ok((await p.$$('.acc-s.ok')).length === 2, 'แก้ชื่อแล้วครบทั้งสองรายการ'); await send(p);
+  await pick(p, ['math']); await school(p, 'รร.ทดลองห้า', '0855555555'); await stu(p, 'math', 0, 'ด.ช.ภูมิ สมมติ ป.4'); await p.click('[data-coach]'); await p.click(next); await p.waitForSelector('.agree'); await p.click('.agree'); await p.click('[data-act="send"]'); await p.waitForSelector('#sendErr .bad');
+  ok(/คนละ 1 รายการ/.test(await p.textContent('#sendErr')) && /ภูมิ สมมติ \(Social speed quick in Thailand\)/.test(await p.textContent('#sendErr')), 'ชื่อที่อยู่ในใบสมัครอื่นของโรงเรียนเดียวกัน ระบบไม่รับ'); await fits(p, 390, 'ระบบไม่รับชื่อซ้ำ');
+};
+
 T['ปิดรับสมัคร'] = async (open) => {
   const p = await open({ width: 390, height: 844 }); await p.goto(BASE); await p.waitForSelector('.card'); await p.waitForTimeout(400);
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('prot69.demo')); s.sheets['ตั้งค่า'].forEach(r => { if (r[0] === 'สถานะรับสมัคร') r[1] = 'ปิดรับ'; if (r[0] === 'ข้อความประกาศ') r[1] = 'ประกาศทดสอบ'; }); localStorage.setItem('prot69.demo', JSON.stringify(s)); sessionStorage.clear(); });
@@ -86,15 +95,15 @@ T['เน็ตหลุดแล้วข้อมูลไม่หาย'] = 
 
 T['หน้าตรวจและส่งคำตอบ'] = async (open) => {
   await Promise.all([[360, 740], [1366, 768]].map(async ([w, h]) => {
-    const p = await open({ width: w, height: h }); await p.goto(BASE + 'review.html'); await p.waitForSelector('.rv-q'); await fits(p, w, 'review.html');
+    const p = await open({ width: w, height: h }); await p.goto(BASE + 'review.html'); await p.waitForSelector('.rv-q'); await fits(p, w, 'review.html'); ok((await p.$$('.rv-ok.new')).length === 5 && (await p.$$('.rv-ok')).length === 16 && /ยืนยันครบ 16 ข้อแล้ว/.test(await p.textContent('#count')), 'บอกข้อที่ปรับแล้ว 5 ข้อ');
     await p.click('#send'); await p.waitForTimeout(80); ok(await p.$('.over') === null && /ยังไม่ได้เลือกคำตอบ/.test(await p.textContent('#toast')), 'ยังไม่ตอบส่งไม่ได้');
     await p.click('#q1 fieldset label:nth-of-type(2)'); await p.click('#q2 fieldset label:nth-of-type(1)'); await p.fill('#c4', 'รับหญิงด้วยได้'); await p.fill('#more', 'สวยแล้ว'); await p.click('.rv-copy [data-a="copy"]'); await p.waitForTimeout(150);
-    const t = await p.evaluate(() => navigator.clipboard.readText()); ok(/1\. วันปิดรับสมัคร: พฤหัสบดี 14 ม\.ค\. 2570/.test(t) && /4\. .*รับหญิงด้วยได้/.test(t) && /ความเห็นอื่น: สวยแล้ว/.test(t) && /ยังไม่ได้ตอบ: ข้อ 3, 5/.test(t), 'ข้อความที่คัดลอก');
-    await p.reload(); await p.waitForSelector('.rv-q'); ok(/ตอบแล้ว 3 จาก/.test(await p.textContent('#count')), 'จำคำตอบไว้');
-    await p.click('#send'); ok(/ยังไม่ได้ตอบข้อ 3, 5/.test(await p.textContent('.rv-d')), 'บอกข้อที่ยังไม่ตอบ'); await fits(p, w, 'หน้าต่างส่งคำตอบ');
+    const t = await p.evaluate(() => navigator.clipboard.readText()); ok(/1\. วันปิดรับสมัคร: ศุกร์ 15 ม\.ค\. 2570/.test(t) && /4\. .*รับหญิงด้วยได้/.test(t) && /ความเห็นอื่น: สวยแล้ว/.test(t) && !/\n3\. /.test(t), 'ข้อความที่คัดลอก');
+    await p.reload(); await p.waitForSelector('.rv-q'); ok(/แก้เพิ่ม 3 ข้อ/.test(await p.textContent('#count')), 'จำคำตอบไว้');
+    await p.click('#send'); ok(/ส่งคำตอบข้อ 1, 2, 4 และความเห็นอื่น/.test(await p.textContent('.rv-d')), 'บอกข้อที่จะส่ง'); await fits(p, w, 'หน้าต่างส่งคำตอบ');
     await p.click('#sf .btn-plum'); ok(/กรอกชื่อผู้ตอบ/.test(await p.textContent('#sEr')), 'ต้องมีชื่อผู้ตอบ'); await p.fill('#who', 'ครูผู้ตรวจ สมมติ'); await p.click('#sf .btn-plum'); await p.waitForSelector('.rv-d h2.ok');
     const rows = () => p.evaluate(() => JSON.parse(localStorage.getItem('prot69.demo')).sheets['คำตอบหน้าตรวจ'].slice(1).map(r => r.slice(1))); const L = await rows();
-    ok(L.length === 4 && L[0].join('|') === 'ครูผู้ตรวจ สมมติ|1|วันปิดรับสมัคร|พฤหัสบดี 14 ม.ค. 2570||ต้องปรับเว็บ' && L[1][5] === 'ตามเว็บ' && L[2][4] === 'รับหญิงด้วยได้' && L[3][5] === 'ความเห็น', 'คำตอบถึงชีตครบ ' + JSON.stringify(L));
+    ok(L.length === 4 && L[0].join('|') === 'ครูผู้ตรวจ สมมติ|1|วันปิดรับสมัคร|ศุกร์ 15 ม.ค. 2570||ต้องปรับเว็บ' && L[1][5] === 'ตามเว็บ' && L[2][4] === 'รับหญิงด้วยได้' && L[3][5] === 'ความเห็น', 'คำตอบถึงชีตครบ ' + JSON.stringify(L));
     await p.click('.rv-d [data-a="close"]'); ok(/ส่งคำตอบแล้ว/.test(await p.textContent('#count')) && await p.textContent('#send') === 'ส่งอีกครั้ง', 'แถบล่างบอกว่าส่งแล้ว'); await fits(p, w, 'review หลังส่ง');
     await p.click('#q3 fieldset label:nth-of-type(2)'); ok(/ยังไม่ได้ส่งชุดใหม่/.test(await p.textContent('#count')), 'แก้แล้วเตือนให้ส่งใหม่');
     await p.reload(); await p.waitForSelector('.rv-q'); await p.click('#send'); ok(await p.inputValue('#who') === 'ครูผู้ตรวจ สมมติ', 'จำชื่อผู้ตอบ'); await p.click('#sf .btn-plum'); await p.waitForSelector('.rv-d h2.ok'); ok((await rows()).length === 9, 'ส่งอีกครั้งต่อท้ายชุดเดิม');
@@ -119,7 +128,7 @@ T['หน้าเจ้าหน้าที่'] = async (open) => {
     await p.click('[data-ev="carving"]'); await fits(p, w, 'staff รายการ'); const n = +(await p.textContent('[data-ev="carving"] small')).match(/(\d+) คน/)[1];
     await p.click('[data-a="copy"]'); await p.waitForTimeout(150); ok((await p.evaluate(() => navigator.clipboard.readText())).split('\n').length === n + 1, 'คัดลอกไป Excel ครบทุกคน');
     await p.evaluate(() => { window.print = () => {}; }); await p.click('[data-a="printAll"]'); await p.waitForTimeout(400); ok((await p.$$('#printArea .pg')).length === 12, 'ใบลงทะเบียนครบ 12 รายการ');
-    ok(await p.$$eval('#printArea .reg tbody tr', L => L.length) === +(await p.$$eval('.s-sum dd', L => L[3].textContent)), 'จำนวนแถวในใบลงทะเบียนเท่ากับรายชื่อรวม');
+    ok(await p.$$eval('#printArea .reg tbody tr', L => L.length) === +(await p.$$eval('.s-sum dd', L => L[2].textContent)), 'จำนวนแถวในใบลงทะเบียนเท่ากับจำนวนนักเรียน'); ok(/^\d+ จาก 12$/.test(await p.$$eval('.s-sum dd', L => L[3].textContent)), 'จำนวนรายการที่มีผู้สมัคร');
     await p.click('[data-tab="schools"]'); await p.click('.s-app-h'); await fits(p, w, 'staff โรงเรียน'); await p.fill('#q', 'ตัวอย่าง 3'); await p.waitForTimeout(80); ok((await p.$$('.s-app')).length === 1, 'ค้นหาโรงเรียน');
     await p.reload(); await p.waitForSelector('.s-sum'); await p.click('[data-a="out"]'); await p.waitForSelector('#code'); await p.reload(); await p.waitForSelector('#code'); ok(true, 'ออกแล้วต้องใส่รหัสใหม่');
   }));

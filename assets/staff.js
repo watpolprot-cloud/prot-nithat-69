@@ -40,11 +40,11 @@
 
   /* ---------- หน้าหลัก ---------- */
   function render() {
-    var L = live(), people = 0, names = [];
-    L.forEach(function (a) { a.events.forEach(function (x) { x.students.forEach(function (s) { people++; names.push(a.school + '|' + UI.clean(s.name)); }); }); });
+    var L = live(), people = 0, ids = [];
+    L.forEach(function (a) { a.events.forEach(function (x) { people += x.students.length; ids.push(x.id); }); });
     main.innerHTML = '<div class="s-head"><div><h1 class="h1">ใบสมัครแข่งขัน</h1><p>ข้อมูลเมื่อ ' + esc(UI.dateTime(DATA.at)) + '</p></div><div class="s-tools"><button type="button" class="btn btn-line btn-sm" data-a="reload">' + ic('refresh') + 'โหลดข้อมูลใหม่</button><button type="button" class="btn-text" data-a="out">ออกจากหน้านี้</button></div></div>' +
       (UI.isSample ? '<div class="note">' + ic('info') + '<p>หน้าตัวอย่าง รายชื่อทั้งหมดเป็นชื่อสมมติ ลองกดได้ทุกปุ่ม ไม่กระทบใบสมัครจริง</p></div>' : UI.isDemo ? '<div class="note">' + ic('info') + '<div><p>โหมดทดลอง เห็นเฉพาะใบสมัครที่ลองกรอกในเครื่องนี้</p>' + (L.length < 3 ? '<p><button type="button" class="btn btn-line btn-sm" data-a="sample" style="margin-top:6px">ใส่ข้อมูลตัวอย่าง 6 โรงเรียน</button></p>' : '') + '</div></div>' : '') +
-      '<dl class="s-sum"><div><dt>โรงเรียน</dt><dd>' + uniq(L.map(function (a) { return a.school; })) + '</dd></div><div><dt>ใบสมัคร</dt><dd>' + L.length + '</dd></div><div><dt>นักเรียน ไม่นับชื่อซ้ำ</dt><dd>' + uniq(names) + '</dd></div><div><dt>รายชื่อรวมทุกรายการ</dt><dd>' + people + '</dd></div></dl>' +
+      '<dl class="s-sum"><div><dt>โรงเรียน</dt><dd>' + uniq(L.map(function (a) { return a.school; })) + '</dd></div><div><dt>ใบสมัคร</dt><dd>' + L.length + '</dd></div><div><dt>นักเรียน</dt><dd>' + people + '</dd></div><div><dt>รายการที่มีผู้สมัคร</dt><dd>' + uniq(ids) + ' <small>จาก ' + D.events.length + '</small></dd></div></dl>' +
       '<div class="s-tabs" role="tablist"><button type="button" role="tab" data-tab="events" aria-selected="' + (tab === 'events') + '">แยกตามรายการแข่งขัน</button><button type="button" role="tab" data-tab="schools" aria-selected="' + (tab === 'schools') + '">แยกตามโรงเรียน</button></div><div id="body"></div>';
     body();
   }

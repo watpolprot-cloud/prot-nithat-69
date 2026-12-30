@@ -20,7 +20,8 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
 
 /* ---- ข้อมูลตั้งต้นตรงกันระหว่างเว็บกับหลังบ้าน ---- */
 {
-  const { g } = boot({ ...T0 });
+  const { g } = boot({ ...T0 }), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  ok(html.includes('รับสมัครถึงวันพุธที่ 20 มกราคม 2570'), 'วันปิดรับในหน้าแรกก่อนโหลดสคริปต์');
   ok(g.EVENTS.length === 12 && D.events.length === 12, 'มี 12 รายการ');
   D.events.forEach((e, i) => {
     const x = g.EVENTS[i], G = D.groups.find(q => q.id === e.group).name;
@@ -31,7 +32,7 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
 {
   const now = { ...T0 }, A = boot(now), r = A.call('info');
   ok(r.ok && r.state === 'open' && r.events.length === 12, 'info เปิดรับ', r);
-  ok(r.closeAt === '2027-01-15T23:59:59+07:00' && r.trackCloseAt === '2027-01-18T23:59:59+07:00', 'วันปิดรับ', [r.closeAt, r.trackCloseAt]);
+  ok(r.closeAt === '2027-01-20T23:59:59+07:00' && r.trackCloseAt === '2027-01-20T23:59:59+07:00' && D.closeAt === r.closeAt && D.trackCloseAt === r.trackCloseAt, 'วันปิดรับ', [r.closeAt, r.trackCloseAt]);
   ok(!JSON.stringify(r).includes(A.code), 'info ไม่มีรหัสเจ้าหน้าที่');
   ok(JSON.parse(A.g.doGet({ parameter: { api: 'info' } }).text).ok, 'GET info');
   ok(A.g.doGet({}).text.includes('github.io'), 'GET เปล่าพาไปเว็บ');
@@ -57,6 +58,11 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   const q = A.call('quota', { school: 'ทดสอบหนึ่ง' }); ok(q.used.thai === 3 && q.apps === 2, 'quota นับถูก', q);
   ok(A.call('quota', { school: 'ทดสอบหนึ่ง', except: 'PN69-002' }).used.thai === 2, 'quota ไม่นับใบที่กำลังแก้');
   ok(A.call('submit', app({ school: 'ทดสอบสอง' })).ok, 'โรงเรียนอื่นไม่กระทบ');
+  const one = A.call('submit', app({ school: 'รร. ทดสอบหนึ่ง', events: [{ id: 'math', students: [S('สมชาย  ใจดี'), S('คนใหม่ มาแล้ว')], coaches: ['ครู ดี'] }] }));
+  ok(one.code === 'once' && /คนละ 1 รายการ/.test(one.error) && /สมชาย ใจดี \(ตอบปัญหาภาษาไทย\)/.test(one.error) && !/คนใหม่/.test(one.error) && A.tab('ใบสมัคร').length === 3, 'นักเรียนคนเดิมสมัครอีกรายการในใบใหม่ไม่ได้', one);
+  ok(A.call('submit', app({ school: 'ทดสอบอื่น', events: [{ id: 'math', students: [S('สมชาย ใจดี')], coaches: ['ครู ดี'] }] })).ok, 'ชื่อเดียวกันแต่คนละโรงเรียนสมัครได้');
+  A.state.sheets['ผู้แข่งขัน'].slice(1).forEach(x => { if (x[0] === 'PN69-001') x[13] = 'ยกเลิก'; });
+  ok(A.call('submit', app({ events: [{ id: 'math', students: [S('สมชาย ใจดี')], coaches: ['ครู ดี'] }] })).ok, 'ใบเดิมยกเลิกแล้ว สมัครใหม่ได้');
 }
 /* ---- ข้อมูลผิด ---- */
 {
@@ -71,6 +77,7 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   bad(ev('rocket', [S('ก้อง หนึ่ง'), S('ก้อง สอง')]), /3 คน/, 'ทีมไม่ครบ'); bad(ev('thai', [S('ก้อง หนึ่ง'), S('ก้อง  หนึ่ง')]), /ซ้ำ/, 'ชื่อซ้ำ');
   bad(ev('thai', [S('ก้อง หนึ่ง')], []), /ครูผู้ฝึกซ้อม/, 'ไม่มีครูฝึกซ้อม'); bad(ev('singing', [S('ก้อง หนึ่ง', 5, 'ด.ช.', { track: 'javascript:alert(1)' })]), /ลิงก์/, 'ลิงก์แปลก');
   bad({ events: [app().events[0], app().events[0]] }, /ไม่ถูกต้อง/, 'รายการซ้ำ');
+  bad({ events: [{ id: 'thai', students: [S('ก้อง หนึ่ง')], coaches: ['ครู ดี'] }, { id: 'math', students: [S('ก้อง สอง'), S('ก้อง  หนึ่ง')], coaches: ['ครู ดี'] }] }, /ก้อง หนึ่ง อยู่ทั้งในรายการตอบปัญหาภาษาไทยและคณิตคิดเร็ว นักเรียนสมัครได้คนละ 1 รายการ/, 'นักเรียนคนเดียวสองรายการในใบเดียว');
   ok(A.tab('ใบสมัคร').length === 0, 'ข้อมูลผิดไม่ถูกบันทึก');
   const g = A.call('submit', app({ school: '=HYPERLINK("http://x")', events: [{ id: 'thai', students: [S('สมชาย -')], coaches: ['ครู ดี'] }] }));
   ok(g.ok && g.app.school.indexOf('โรงเรียน=') === 0 && g.app.events[0].students[0].name === 'สมชาย -', 'ชื่อโรงเรียนไม่กลายเป็นสูตร นามสกุลขีดใช้ได้', g);
@@ -100,14 +107,14 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
 /* ---- Backing Track และการปิดรับ ---- */
 {
   const now = { ...T0 }, A = boot(now); A.call('submit', app({ events: [{ id: 'singing', students: [S('นักร้อง เสียงดี')], coaches: ['ครู ดนตรี'] }] }));
-  now.t = Date.parse('2027-01-15T23:58:00+07:00'); ok(A.call('submit', app({ school: 'ทดสอบสาม' })).ok, 'นาทีสุดท้ายยังส่งได้');
-  now.t = Date.parse('2027-01-16T00:01:00+07:00'); A.env.clearCache();
+  now.t = Date.parse('2027-01-20T23:58:00+07:00'); ok(A.call('submit', app({ school: 'ทดสอบสาม' })).ok, 'นาทีสุดท้ายยังส่งได้');
+  now.t = Date.parse('2027-01-21T00:01:00+07:00'); A.state.sheets['ตั้งค่า'].forEach(r => { if (r[0] === 'ปิดรับลิงก์ Backing Track') r[1] = new Date('2027-01-23T23:59:00+07:00'); }); A.env.clearCache();
   ok(A.call('info').state === 'closed' && A.call('submit', app()).code === 'closed', 'ปิดรับอัตโนมัติ');
   ok(A.call('login', { no: 'PN69-001', phone: '0812345678' }).canEdit === false, 'ปิดแล้วแก้ไม่ได้แต่เปิดดูได้');
   ok(A.call('update', app({ no: 'PN69-001', phone: '0812345678', rev: 0 })).code === 'closed', 'update หลังปิด');
   const t = A.call('track', { no: 'PN69-001', phone: '0812345678', index: 0, url: 'https://drive.google.com/file/d/abc/view' }); ok(t.ok && t.app.events[0].students[0].track.includes('abc'), 'เติมลิงก์หลังปิดรับได้', t);
   ok(A.call('track', { no: 'PN69-001', phone: '0812345678', index: 0, url: 'abc' }).code === 'invalid', 'ลิงก์ผิด');
-  now.t = Date.parse('2027-01-19T00:01:00+07:00'); ok(A.call('track', { no: 'PN69-001', phone: '0812345678', index: 0, url: 'https://a.co/x' }).code === 'closed', 'หมดเวลาส่งลิงก์');
+  now.t = Date.parse('2027-01-24T00:01:00+07:00'); ok(A.call('track', { no: 'PN69-001', phone: '0812345678', index: 0, url: 'https://a.co/x' }).code === 'closed', 'หมดเวลาส่งลิงก์');
 }
 /* ---- ยกเลิก เจ้าหน้าที่ กันเดา ลบทดสอบ ---- */
 {

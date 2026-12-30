@@ -36,7 +36,7 @@ var EVENTS = [
   ['science', 'วิทยาศาสตร์และเทคโนโลยี', 'ตอบปัญหาวิทยาศาสตร์', 'เดี่ยว', 1, 3, '4,5,6', 'ด.ช.,ด.ญ.', 'ห้องคอมพิวเตอร์ 4', '', 'ครูนุสบา ศรีเพ็ชร'],
   ['rocket', 'วิทยาศาสตร์และเทคโนโลยี', 'จรวดขวดน้ำ', 'ทีม', 3, 2, '4,5,6', 'ด.ช.,ด.ญ.', 'สนามฟุตบอล', '08.30–12.00 น.', 'ครูภัทราภรณ์ เตชะวิจิตร์'],
   ['roblox', 'วิทยาศาสตร์และเทคโนโลยี', 'Roblox Fishing Tournament', 'เดี่ยว', 1, 3, '4,5,6', 'ด.ช.,ด.ญ.', 'ห้องคอมพิวเตอร์ 3', '', 'ครูฐาปนี จรโคกกรวด'],
-  ['social', 'สังคมศึกษา', 'ตอบปัญหาสังคมศึกษา', 'เดี่ยว', 1, 3, '4,5,6', 'ด.ช.,ด.ญ.', 'ห้องคอมพิวเตอร์ 1', '', 'ครูปิยะนันท์ สุขสมรส'],
+  ['social', 'สังคมศึกษา', 'Social speed quick in Thailand', 'เดี่ยว', 1, 3, '4,5,6', 'ด.ช.,ด.ญ.', 'ห้องคอมพิวเตอร์ 1', '', 'ครูปิยะนันท์ สุขสมรส'],
   ['singing', 'ภาษาต่างประเทศ', 'ขับร้องเพลงสากล', 'เดี่ยว', 1, 2, '4,5,6', 'ด.ช.,ด.ญ.', 'เวทีลานโดม', '', 'ครูณัฐนนท์ ลิ้มทองคำ'],
   ['papercut', 'ภาษาต่างประเทศ', 'ตัดกระดาษจีน', 'เดี่ยว', 1, 3, '4,5,6', 'ด.ช.,ด.ญ.', 'ห้อง 123', '', 'ครูอุมาพร หงษ์คำเมือง'],
   ['origami', 'ภาษาต่างประเทศ', 'พับกระดาษ Origami', 'เดี่ยว', 1, 3, '4,5,6', 'ด.ช.,ด.ญ.', 'ห้อง 124', '', 'ครูปุณยนุช นามโคตร'],
@@ -90,8 +90,8 @@ function settings_() {
   table_('SET').rows.forEach(function (r) { m[String(r['รายการ']).trim()] = r['ค่า']; });
   return {
     state: String(m['สถานะรับสมัคร'] || '').trim(),
-    closeAt: date_(m['ปิดรับสมัคร'], '2027-01-15T23:59:00+07:00'),
-    trackCloseAt: date_(m['ปิดรับลิงก์ Backing Track'], '2027-01-18T23:59:00+07:00'),
+    closeAt: date_(m['ปิดรับสมัคร'], '2027-01-20T23:59:00+07:00'),
+    trackCloseAt: date_(m['ปิดรับลิงก์ Backing Track'], '2027-01-20T23:59:00+07:00'),
     phone: String(m['โทรศัพท์ติดต่อ'] || '0-2326-4050'),
     notice: String(m['ข้อความประกาศ'] || ''),
     code: String(m['รหัสเจ้าหน้าที่'] || '').trim()
@@ -160,6 +160,7 @@ function name_(s, what) {
   if (/[^\u0E01-\u0E3A\u0E40-\u0E4Ea-zA-Z .'’()\-]/.test(s)) throw no_('ชื่อ' + what + 'มีอักขระที่ใช้ไม่ได้: ' + s, 'invalid');
   return s;
 }
+function nameKey_(s) { return clean_(s, 90).replace(/\s/g, ''); }
 function phone_(s) {
   var d = digits_(s);
   if (!/^0\d{8,9}$/.test(d) || (/^0[689]/.test(d) && d.length !== 10)) throw no_('เบอร์โทรศัพท์ไม่ถูกต้อง', 'invalid');
@@ -177,7 +178,7 @@ function validate_(d) {
   if (school.length < 3) throw no_('กรอกชื่อโรงเรียน', 'invalid');
   var people = (d.people || []).slice(0, 2).map(function (p) { return { name: name_(p.name, 'ผู้ประสานงาน'), phone: phone_(p.phone) }; });
   if (!people.length) throw no_('กรอกชื่อและเบอร์โทรศัพท์ผู้ประสานงาน', 'invalid');
-  var E = {}, once = {}, list = [];
+  var E = {}, once = {}, one = {}, list = [];
   eventList_().forEach(function (e) { E[e.id] = e; });
   (d.events || []).forEach(function (x) {
     var e = E[x.id];
@@ -188,8 +189,9 @@ function validate_(d) {
     if (S.length > max) throw no_(e.name + ': ส่งได้ไม่เกิน ' + e.quota + (e.team ? ' ทีม' : ' คน'), 'invalid');
     if (e.team && S.length % e.size) throw no_(e.name + ': แต่ละทีมต้องมี ' + e.size + ' คน', 'invalid');
     var students = S.map(function (s, i) {
-      var n = name_(s.name, 'นักเรียน'), k = n.replace(/\s/g, ''), g = String(Number(s.grade));
+      var n = name_(s.name, 'นักเรียน'), k = nameKey_(n), g = String(Number(s.grade));
       if (seen[k]) throw no_(e.name + ': ชื่อ ' + n + ' ซ้ำกัน', 'invalid'); seen[k] = 1;
+      if (one[k]) throw no_(n + ' อยู่ทั้งในรายการ' + one[k] + 'และ' + e.name + ' นักเรียนสมัครได้คนละ 1 รายการ', 'invalid'); one[k] = e.name;
       if (e.sexes.indexOf(String(s.sex)) < 0) throw no_(e.name + ': เลือกคำนำหน้าของ ' + n, 'invalid');
       if (e.grades.indexOf(g) < 0) throw no_(e.name + ': รับเฉพาะ ป.' + e.grades.join(', ป.'), 'invalid');
       return { sex: String(s.sex), name: n, grade: +g, team: e.team ? Math.floor(i / e.size) + 1 : '', track: e.id === 'singing' ? url_(s.track) : '' };
@@ -210,6 +212,16 @@ function checkQuota_(v, except, before, stu) {
   });
   if (full.length) throw no_(v.school + ' ส่งเกินจำนวนที่รับ: ' + full.join(', ') + ' (นับรวมใบสมัครอื่นของโรงเรียนเดียวกัน)', 'quota', { used: u.used });
 }
+/* นักเรียนสมัครได้คนละ 1 รายการ นับรวมใบสมัครอื่นของโรงเรียนเดียวกันที่ไม่ได้ยกเลิก */
+function checkOnce_(v, except, stu) {
+  var k = schoolKey_(v.school), has = {}, L = [];
+  stu.rows.forEach(function (r) {
+    var no = String(r['เลขที่ใบสมัคร']);
+    if (no && no !== except && r['สถานะ'] !== STATUS.CANCEL && schoolKey_(r['โรงเรียน']) === k) has[nameKey_(r['ชื่อ'] + ' ' + r['นามสกุล'])] = String(r['รายการ']);
+  });
+  v.list.forEach(function (x) { x.students.forEach(function (s) { var h = has[nameKey_(s.name)]; if (h) L.push(s.name + ' (' + h + ')'); }); });
+  if (L.length) throw no_('นักเรียนสมัครได้คนละ 1 รายการ ชื่อนี้มีในใบสมัครอื่นของ' + v.school + 'แล้ว: ' + L.join(', ') + ' ถ้าเป็นคนละคนที่ชื่อและนามสกุลตรงกัน กรุณาโทร ' + settings_().phone, 'once');
+}
 
 /* ===================== ส่ง ดู แก้ไข ===================== */
 function locked_(fn) {
@@ -226,6 +238,7 @@ function submit_(d) {
     var dup = nonce && t.rows.filter(function (r) { return r['รหัสการส่ง'] === nonce; })[0];
     if (dup) return { app: readApp_(dup['เลขที่ใบสมัคร'], t, stu) };
     checkQuota_(v, '', null, stu);
+    checkOnce_(v, '', stu);
     var P = PropertiesService.getScriptProperties(), max = Number(P.getProperty('seq')) || 0;
     t.rows.forEach(function (r) { var m = String(r['เลขที่ใบสมัคร']).match(/(\d+)$/); if (m) max = Math.max(max, +m[1]); });
     var no = PREFIX + ('00' + (max + 1)).slice(-Math.max(3, String(max + 1).length)), at = now_();
@@ -319,6 +332,7 @@ function update_(d) {
     var stu = table_('STU'), mine = stu.rows.filter(function (r) { return r['เลขที่ใบสมัคร'] === a.no; }), before = {};
     mine.forEach(function (r) { before[r['รหัสรายการ']] = 1; });
     checkQuota_(v, a.no, before, stu);
+    checkOnce_(v, a.no, stu);
     write_(a.table, a.row, appRow_(a.no, v, { 'แก้ไขล่าสุด': now_(), 'แก้ไขครั้งที่': rev + 1, 'รหัสการส่ง': nonce }));
     var next = stuRows_(a.no, v, a.row['สถานะ'] || STATUS.NEW), extra = next.slice(mine.length);
     mine.forEach(function (r, i) { if (next[i]) write_(stu, r, next[i]); });                // ทับแถวเดิม เพื่อไม่ให้คอลัมน์ที่เจ้าหน้าที่เพิ่มเองหาย
@@ -496,8 +510,8 @@ function setup() {
     var s = ss.getSheetByName(TAB.SET);
     s.getRange(2, 1, 7, 3).setValues([
       ['สถานะรับสมัคร', 'เปิดรับ', 'เปิดรับ / ยังไม่เปิด / ปิดรับ (เมื่อเลยวันปิดรับ ระบบปิดให้เอง)'],
-      ['ปิดรับสมัคร', new Date('2027-01-15T23:59:00+07:00'), 'วัน/เดือน/ปี ค.ศ. เวลา (2027 = พ.ศ. 2570)'],
-      ['ปิดรับลิงก์ Backing Track', new Date('2027-01-18T23:59:00+07:00'), 'เฉพาะรายการขับร้องเพลงสากล'],
+      ['ปิดรับสมัคร', new Date('2027-01-20T23:59:00+07:00'), 'วัน/เดือน/ปี ค.ศ. เวลา (2027 = พ.ศ. 2570)'],
+      ['ปิดรับลิงก์ Backing Track', new Date('2027-01-20T23:59:00+07:00'), 'เฉพาะรายการขับร้องเพลงสากล'],
       ['โทรศัพท์ติดต่อ', "'0-2326-4050", 'แสดงบนเว็บทุกจุดที่ให้ติดต่อ'],
       ['ข้อความประกาศ', '', 'แสดงบนหน้าแรกของเว็บ เว้นว่างได้ (ช่วงที่ยังไม่เปิดหรือปิดรับแล้ว จะแสดงแทนฟอร์มด้วย)'],
       ['รหัสเจ้าหน้าที่', code, 'ใช้เข้าหน้า staff.html เปลี่ยนได้ ห้ามเผยแพร่'],
@@ -538,7 +552,7 @@ function setup() {
 function summary_(sh) {
   var S = "'" + TAB.STU + "'!", n = EVENTS.length, h = 4;
   sh.getRange(1, 1).setValue('สรุปการสมัครแข่งขัน พรตนิทรรศ 69').setFontSize(16).setFontWeight('bold').setFontColor('#3a1d5c');
-  sh.getRange(2, 1, 1, 6).setValues([['ใบสมัคร', "=COUNTIFS('" + TAB.APP + "'!A2:A,\"PN*\",'" + TAB.APP + "'!L2:L,\"<>" + STATUS.CANCEL + '")', 'โรงเรียน', '=IF(F2=0,0,COUNTUNIQUE(FILTER(' + S + 'B2:B,' + S + 'A2:A<>"",' + S + 'N2:N<>"' + STATUS.CANCEL + '")))', 'นักเรียน (นับซ้ำข้ามรายการ)', '=COUNTIFS(' + S + 'A2:A,"PN*",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")']]);
+  sh.getRange(2, 1, 1, 6).setValues([['ใบสมัคร', "=COUNTIFS('" + TAB.APP + "'!A2:A,\"PN*\",'" + TAB.APP + "'!L2:L,\"<>" + STATUS.CANCEL + '")', 'โรงเรียน', '=IF(F2=0,0,COUNTUNIQUE(FILTER(' + S + 'B2:B,' + S + 'A2:A<>"",' + S + 'N2:N<>"' + STATUS.CANCEL + '")))', 'นักเรียน', '=COUNTIFS(' + S + 'A2:A,"PN*",' + S + 'N2:N,"<>' + STATUS.CANCEL + '")']]);
   sh.getRange(h, 1, 1, 6).setValues([['ลำดับ', 'รายการ', 'จำนวนโรงเรียน', 'จำนวนนักเรียน', 'จำนวนทีม', 'ครูผู้ประสานงาน']]);
   head_(sh, 6, h);
   sh.getRange(h + 1, 1, n, 6).setValues(EVENTS.map(function (e, i) {
