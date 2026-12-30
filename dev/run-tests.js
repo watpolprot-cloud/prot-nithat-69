@@ -126,4 +126,16 @@ const T0 = { t: Date.parse('2027-01-05T10:00:00+07:00') };
   A.env._busy = true; ok(A.call('submit', app()).code === 'busy', 'ระบบไม่ว่าง'); A.env._busy = false;
   const before = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === before, 'ติดตั้งซ้ำไม่ทับข้อมูล');
 }
+/* ---- คำตอบจากหน้าตรวจ ---- */
+{
+  const A = boot({ ...T0 }), a = [{ no: 1, t: 'วันปิดรับสมัคร', v: 'ศุกร์ 15 ม.ค. 2570', c: '', same: true }, { no: 4, t: 'ฟุตซอล', v: 'รับทั้งชายและหญิง', c: '=HYPERLINK("x")', same: false }, { no: '', t: 'ความเห็นอื่น', v: '', c: 'สวยดี' }, { no: 5, t: 'ว่าง', v: '', c: '' }];
+  ok(!A.state.sheets['คำตอบหน้าตรวจ'], 'ยังไม่สร้างแท็บจนกว่าจะมีคำตอบ');
+  ok(/ชื่อผู้ตอบ/.test(A.call('review', { answers: a }).error) && /ยังไม่ได้เลือก/.test(A.call('review', { name: 'ครูผู้ตรวจ', answers: [] }).error) && !A.state.sheets['คำตอบหน้าตรวจ'], 'ไม่มีชื่อหรือไม่มีคำตอบส่งไม่ได้');
+  const r = A.call('review', { name: ' ครูผู้ตรวจ  สมมติ ', answers: a, nonce: 'rv1' }), L = A.tab('คำตอบหน้าตรวจ');
+  ok(r.ok && r.n === 3 && L.length === 3 && L[0]['ผู้ตอบ'] === 'ครูผู้ตรวจ สมมติ' && L.map(x => x['เทียบกับเว็บ']).join() === 'ตามเว็บ,ต้องปรับเว็บ,ความเห็น', 'บันทึกคำตอบ', [r, L]);
+  ok(A.env._formulas.length > 0 && A.env._formulas.indexOf('คำตอบหน้าตรวจ') < 0 && L[1]['รายละเอียดเพิ่มเติม'] === '=HYPERLINK("x")', 'ข้อความคล้ายสูตรไม่กลายเป็นสูตร', A.env._formulas);
+  ok(A.call('review', { name: 'ครูผู้ตรวจ', answers: a, nonce: 'rv1' }).at === r.at && A.tab('คำตอบหน้าตรวจ').length === 3, 'ส่งซ้ำรหัสเดิมไม่บันทึกซ้ำ');
+  ok(A.call('review', { name: 'ครูผู้ตรวจ', answers: a.slice(0, 1), nonce: 'rv2' }).n === 1 && A.tab('คำตอบหน้าตรวจ').length === 4, 'แก้แล้วส่งใหม่ต่อท้าย');
+  const before = JSON.stringify(A.state.sheets); A.g.setup(); ok(JSON.stringify(A.state.sheets) === before, 'ซ่อมแท็บแล้วคำตอบยังอยู่'); ok(A.call('review', { name: 'x', answers: 'abc' }).ok === false, 'ข้อมูลผิดรูปแบบ');
+}
 console.log(`ผ่าน ${pass} ข้อ ไม่ผ่าน ${fail} ข้อ`); if (boot.err) console.log('ERR', boot.err); process.exit(fail ? 1 : 0);

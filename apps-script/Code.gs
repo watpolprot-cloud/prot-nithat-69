@@ -4,18 +4,18 @@
  *
  * สคริปต์นี้ผูกกับ Google Sheet หนึ่งไฟล์ ทำหน้าที่เป็นที่เก็บใบสมัครของเว็บ (GitHub Pages)
  *   GET  ?api=info            ข้อมูลสาธารณะ (วันปิดรับ สถานที่ เวลา จำนวนที่รับ)
- *   POST {action, data}       quota / submit / login / update / track / find / staff
+ *   POST {action, data}       quota / submit / login / update / track / find / staff / review
  *
  * แก้รายชื่อ สถานที่ เวลา หรือวันปิดรับในชีตได้โดยตรง เว็บจะแสดงตามชีต
  * ห้ามเปลี่ยนชื่อแท็บและชื่อหัวคอลัมน์ (เพิ่มคอลัมน์ใหม่ต่อท้าย หรือสลับลำดับคอลัมน์ได้)
  *
  * @OnlyCurrentDoc
  */
-var VERSION = '1.0.2';
+var VERSION = '1.1.0';
 var PREFIX = 'PN69-';
 var SITE = 'https://watpolprot-cloud.github.io/prot-nithat-69/';
 
-var TAB = { SET: 'ตั้งค่า', EVENT: 'รายการแข่งขัน', APP: 'ใบสมัคร', STU: 'ผู้แข่งขัน', SUM: 'สรุป', SCHOOL: 'โรงเรียน', LOG: 'บันทึกการใช้งาน' };
+var TAB = { SET: 'ตั้งค่า', EVENT: 'รายการแข่งขัน', APP: 'ใบสมัคร', STU: 'ผู้แข่งขัน', SUM: 'สรุป', SCHOOL: 'โรงเรียน', LOG: 'บันทึกการใช้งาน', REVIEW: 'คำตอบหน้าตรวจ' };
 
 var HEAD = {
   EVENT: ['รหัส', 'ลำดับ', 'กลุ่มสาระ', 'รายการ', 'ประเภท', 'คนต่อทีม', 'รับโรงเรียนละ', 'ระดับชั้น', 'คำนำหน้าที่รับ', 'สถานที่', 'เวลาแข่งขัน', 'ครูผู้ประสานงาน', 'เปิดรับ'],
@@ -23,6 +23,7 @@ var HEAD = {
   STU: ['เลขที่ใบสมัคร', 'โรงเรียน', 'รหัสรายการ', 'รายการ', 'ทีม', 'ลำดับ', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ชั้น', 'ครูผู้ฝึกซ้อม 1', 'ครูผู้ฝึกซ้อม 2', 'ลิงก์ Backing Track', 'สถานะ'],
   SCHOOL: ['ชื่อโรงเรียน', 'หมายเหตุ'],
   LOG: ['วันเวลา', 'การทำงาน', 'เลขที่ใบสมัคร', 'รายละเอียด'],
+  REVIEW: ['วันเวลา', 'ผู้ตอบ', 'ข้อ', 'เรื่อง', 'คำตอบ', 'รายละเอียดเพิ่มเติม', 'เทียบกับเว็บ'],
   SET: ['รายการ', 'ค่า', 'คำอธิบาย']
 };
 
@@ -59,7 +60,7 @@ function doPost(e) {
 
 function route_(action, d) {
   try {
-    var fn = { info: info_, quota: quota_, submit: submit_, login: login_, update: update_, track: track_, find: find_, staff: staff_ }[action];
+    var fn = { info: info_, quota: quota_, submit: submit_, login: login_, update: update_, track: track_, find: find_, staff: staff_, review: review_ }[action];
     if (!fn) throw no_('ไม่รู้จักคำสั่งนี้', 'invalid');
     var out = fn(d); out.ok = true; return out;
   } catch (x) {
@@ -361,6 +362,36 @@ function staff_(d) {
     at: now_().toISOString(), state: state_(s), closeAt: iso_(s.closeAt),
     apps: app.rows.filter(function (r) { return r['เลขที่ใบสมัคร']; }).map(function (r) { var a = readApp_(r['เลขที่ใบสมัคร'], app, stu); a.note = String(r['หมายเหตุเจ้าหน้าที่'] || ''); return a; })
   };
+}
+
+/* ===================== คำตอบจากหน้า review.html (ช่วงตรวจเว็บก่อนเปิดรับ) ===================== */
+function review_(d) {
+  var c = CacheService.getScriptCache(), key = 'rv:' + clean_(d.nonce, 40), sent = c.get(key), who = clean_(d.name, 90), hit = guard_('review', 40);
+  if (sent) return JSON.parse(sent);                    // ส่งซ้ำเพราะเน็ตหลุด
+  var L = (Array.isArray(d.answers) ? d.answers : []).slice(0, 40).map(function (x) {
+    var v = clean_(x.v, 200), more = clean_(x.c, 2000);
+    return { 'ผู้ตอบ': who, 'ข้อ': Number(x.no) || '', 'เรื่อง': clean_(x.t, 150), 'คำตอบ': v, 'รายละเอียดเพิ่มเติม': more, 'เทียบกับเว็บ': !v ? 'ความเห็น' : x.same === true ? 'ตามเว็บ' : 'ต้องปรับเว็บ' };
+  }).filter(function (r) { return r['เรื่อง'] && (r['คำตอบ'] || r['รายละเอียดเพิ่มเติม']); });
+  if (who.length < 2) throw no_('กรอกชื่อผู้ตอบ', 'invalid');
+  if (!L.length) throw no_('ยังไม่ได้เลือกคำตอบ', 'invalid');
+  hit();
+  return locked_(function () {
+    if (!SpreadsheetApp.getActive().getSheetByName(TAB.REVIEW)) reviewTab_();
+    var at = now_(), out = { n: L.length, at: at.toISOString() };
+    append_(table_('REVIEW'), L.map(function (r) { r['วันเวลา'] = at; return r; }));
+    c.put(key, JSON.stringify(out), 21600);
+    return out;
+  });
+}
+function reviewTab_() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.insertSheet(TAB.REVIEW, ss.getSheets().length), n = HEAD.REVIEW.length, max = sh.getMaxRows() - 1;
+  sh.getRange(1, 1, 1, n).setValues([HEAD.REVIEW]);
+  head_(sh, n);
+  sh.getRange(2, 1, max, n).setWrap(true).setVerticalAlignment('top');
+  sh.getRange(2, 1, max, 1).setNumberFormat('d/m/yyyy hh:mm').setHorizontalAlignment('left');
+  sh.getRange(2, 3, max, 1).setHorizontalAlignment('center');
+  widths_(sh, [130, 190, 50, 330, 250, 350, 120]);
+  sh.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('ต้องปรับเว็บ').setBackground('#ffe3b3').setBold(true).setRanges([sh.getRange(2, n, max, 1)]).build()]);
 }
 
 /* ===================== อ่านและเขียนชีต (อ้างตามชื่อหัวคอลัมน์) ===================== */

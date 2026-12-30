@@ -26,7 +26,7 @@
             getValues: function () { var o = []; for (var i = 0; i < nr; i++) { var row = []; for (var j = 0; j < nc; j++) { var v = (d[r - 1 + i] || [])[c - 1 + j]; row.push(v === undefined ? '' : v); } o.push(row); } return o; },
             setValues: function (v) {
               if (v.length !== nr || v[0].length !== nc) throw new Error('ขนาดข้อมูลไม่ตรงช่วง ' + name + ' ' + v.length + 'x' + v[0].length + ' ช่วง ' + nr + 'x' + nc);
-              v.forEach(function (row, i) { while (d.length < r + i) d.push([]); var t = d[r - 1 + i]; row.forEach(function (x, j) { while (t.length < c + j) t.push(''); t[c - 1 + j] = norm(x); }); });
+              v.forEach(function (row, i) { while (d.length < r + i) d.push([]); var t = d[r - 1 + i]; row.forEach(function (x, j) { while (t.length < c + j) t.push(''); if (typeof x === 'string' && x.charAt(0) === '=') (env._formulas = env._formulas || []).push(name); t[c - 1 + j] = norm(x); }); });
               return this;
             },
             setValue: function (v) { return this.setValues([[v]]); },
@@ -44,7 +44,7 @@
     });
     var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var env = {
-      SpreadsheetApp: { getActive: function () { return ss; }, flush: function () {}, newDataValidation: function () { return chain({}); }, getUi: function () { return chain({ ButtonSet: { OK_CANCEL: 'OC' }, Button: { OK: 'OK', CANCEL: 'NO' }, alert: function (a, b) { env._alert = b ? a + '\n' + b : a; (env._alerts = env._alerts || []).push(env._alert); return env._answer; } }); } },
+      SpreadsheetApp: { getActive: function () { return ss; }, flush: function () {}, newDataValidation: function () { return chain({}); }, newConditionalFormatRule: function () { return chain({}); }, getUi: function () { return chain({ ButtonSet: { OK_CANCEL: 'OC' }, Button: { OK: 'OK', CANCEL: 'NO' }, alert: function (a, b) { env._alert = b ? a + '\n' + b : a; (env._alerts = env._alerts || []).push(env._alert); return env._answer; } }); } },
       LockService: { getScriptLock: function () { return { tryLock: function () { return !env._busy; }, releaseLock: function () {} }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return k in cache ? cache[k] : null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return k in props ? props[k] : null; }, setProperty: function (k, v) { props[k] = String(v); }, deleteProperty: function (k) { delete props[k]; } }; } },
