@@ -84,12 +84,31 @@ T['เน็ตหลุดแล้วข้อมูลไม่หาย'] = 
   ok(/ข้อมูลที่กรอกยังอยู่/.test(await p.textContent('#sendErr')), 'บอกว่าข้อมูลยังอยู่'); await p.reload(); await p.waitForTimeout(500); ok(/ภาพ สวยงาม/.test(await p.textContent('#view')), 'โหลดใหม่แล้วรายชื่อยังอยู่');
 };
 
-T['หน้าตรวจและคัดลอกคำตอบ'] = async (open) => {
-  const p = await open({ width: 390, height: 844 }); await p.goto(BASE + 'review.html'); await p.waitForSelector('.rv-q');
-  await p.click('#q1 fieldset label:nth-of-type(2)'); await p.fill('#c4', 'รับหญิงด้วยได้'); await p.fill('#more', 'สวยแล้ว'); await p.click('#copy'); await p.waitForTimeout(150);
-  const t = await p.evaluate(() => navigator.clipboard.readText()); ok(/1\. วันปิดรับสมัคร: พฤหัสบดี 14 ม\.ค\. 2570/.test(t) && /4\. .*รับหญิงด้วยได้/.test(t) && /ความเห็นอื่น: สวยแล้ว/.test(t) && /ยังไม่ได้ตอบ: ข้อ 2, 3, 5/.test(t), 'ข้อความที่คัดลอก');
-  await p.reload(); await p.waitForSelector('.rv-q'); ok(/ตอบแล้ว 2 จาก/.test(await p.textContent('#count')), 'จำคำตอบไว้');
-  await fits(p, 390, 'review.html');
+T['หน้าตรวจและส่งคำตอบ'] = async (open) => {
+  await Promise.all([[360, 740], [1366, 768]].map(async ([w, h]) => {
+    const p = await open({ width: w, height: h }); await p.goto(BASE + 'review.html'); await p.waitForSelector('.rv-q'); await fits(p, w, 'review.html');
+    await p.click('#send'); await p.waitForTimeout(80); ok(await p.$('.over') === null && /ยังไม่ได้เลือกคำตอบ/.test(await p.textContent('#toast')), 'ยังไม่ตอบส่งไม่ได้');
+    await p.click('#q1 fieldset label:nth-of-type(2)'); await p.click('#q2 fieldset label:nth-of-type(1)'); await p.fill('#c4', 'รับหญิงด้วยได้'); await p.fill('#more', 'สวยแล้ว'); await p.click('.rv-copy [data-a="copy"]'); await p.waitForTimeout(150);
+    const t = await p.evaluate(() => navigator.clipboard.readText()); ok(/1\. วันปิดรับสมัคร: พฤหัสบดี 14 ม\.ค\. 2570/.test(t) && /4\. .*รับหญิงด้วยได้/.test(t) && /ความเห็นอื่น: สวยแล้ว/.test(t) && /ยังไม่ได้ตอบ: ข้อ 3, 5/.test(t), 'ข้อความที่คัดลอก');
+    await p.reload(); await p.waitForSelector('.rv-q'); ok(/ตอบแล้ว 3 จาก/.test(await p.textContent('#count')), 'จำคำตอบไว้');
+    await p.click('#send'); ok(/ยังไม่ได้ตอบข้อ 3, 5/.test(await p.textContent('.rv-d')), 'บอกข้อที่ยังไม่ตอบ'); await fits(p, w, 'หน้าต่างส่งคำตอบ');
+    await p.click('#sf .btn-plum'); ok(/กรอกชื่อผู้ตอบ/.test(await p.textContent('#sEr')), 'ต้องมีชื่อผู้ตอบ'); await p.fill('#who', 'ครูผู้ตรวจ สมมติ'); await p.click('#sf .btn-plum'); await p.waitForSelector('.rv-d h2.ok');
+    const rows = () => p.evaluate(() => JSON.parse(localStorage.getItem('prot69.demo')).sheets['คำตอบหน้าตรวจ'].slice(1).map(r => r.slice(1))); const L = await rows();
+    ok(L.length === 4 && L[0].join('|') === 'ครูผู้ตรวจ สมมติ|1|วันปิดรับสมัคร|พฤหัสบดี 14 ม.ค. 2570||ต้องปรับเว็บ' && L[1][5] === 'ตามเว็บ' && L[2][4] === 'รับหญิงด้วยได้' && L[3][5] === 'ความเห็น', 'คำตอบถึงชีตครบ ' + JSON.stringify(L));
+    await p.click('.rv-d [data-a="close"]'); ok(/ส่งคำตอบแล้ว/.test(await p.textContent('#count')) && await p.textContent('#send') === 'ส่งอีกครั้ง', 'แถบล่างบอกว่าส่งแล้ว'); await fits(p, w, 'review หลังส่ง');
+    await p.click('#q3 fieldset label:nth-of-type(2)'); ok(/ยังไม่ได้ส่งชุดใหม่/.test(await p.textContent('#count')), 'แก้แล้วเตือนให้ส่งใหม่');
+    await p.reload(); await p.waitForSelector('.rv-q'); await p.click('#send'); ok(await p.inputValue('#who') === 'ครูผู้ตรวจ สมมติ', 'จำชื่อผู้ตอบ'); await p.click('#sf .btn-plum'); await p.waitForSelector('.rv-d h2.ok'); ok((await rows()).length === 9, 'ส่งอีกครั้งต่อท้ายชุดเดิม');
+    await p.keyboard.press('Escape'); ok(await p.$('.over') === null, 'กด Esc ปิดหน้าต่าง');
+  }));
+};
+
+T['หน้าตรวจ ส่งไม่ถึงแล้วคำตอบไม่หาย'] = async (open) => {
+  const p = await open({ width: 390, height: 844 }, true); await conf(p, 'https://example.invalid/exec', true); let down = true, body = null, n = 0;
+  await p.route('https://example.invalid/**', r => { if (down) return r.abort(); n++; body = JSON.parse(r.request().postData()); return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: true, n: 1, at: '2027-01-02T03:04:00.000Z' }) }); });
+  await p.goto(BASE + 'review.html'); await p.waitForSelector('.rv-q'); await p.click('#q6 fieldset label:nth-of-type(1)'); await p.click('#send'); await p.fill('#who', 'ครูผู้ตรวจ สมมติ'); await p.click('#sf .btn-plum');
+  await p.waitForSelector('#sEr .er'); ok(/ยังอยู่ในเครื่องนี้/.test(await p.textContent('#sEr')) && await p.$('#sEr [data-a="copy"]') !== null, 'ส่งไม่ถึง บอกวิธีสำรอง'); await fits(p, 390, 'ส่งไม่ถึง');
+  await p.click('#sEr [data-a="copy"]'); await p.waitForTimeout(150); ok(/6\. .*เฉพาะประถมศึกษา/.test(await p.evaluate(() => navigator.clipboard.readText())), 'คัดลอกแทนได้');
+  down = false; await p.click('#sf .btn-plum'); await p.waitForSelector('.rv-d h2.ok'); ok(n === 1 && body.action === 'review' && body.data.answers.length === 1 && body.data.answers[0].same === true && /^[0-9a-f]{24}$/.test(body.data.nonce), 'ส่งใหม่สำเร็จ'); ok(/2 ม\.ค\. 2570 เวลา 10\.04 น\./.test(await p.textContent('#count')), 'เวลาส่งเป็นเวลาไทย');
 };
 
 T['หน้าเจ้าหน้าที่'] = async (open) => {

@@ -28,7 +28,18 @@
 .rv-n li:first-child{border-top:0}
 .rv-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--plum-900);color:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 .rv-bar .wrap{max-width:900px;display:flex;align-items:center;justify-content:space-between;gap:16px;font-weight:600}
+.rv-bar p{line-height:1.35}
+.rv-bar small{display:block;font-weight:500;font-size:15px;color:#d9c8ec}
+.rv-bar .btn{flex:none}
+.rv-copy{margin-top:10px}
+.rv-d{text-align:left;padding:28px 30px 30px;max-width:520px}
+.rv-d h2{font-size:26px;color:var(--plum-800);margin-bottom:8px}
+.rv-d h2.ok{color:var(--ok)}
+.rv-d p{line-height:1.6}
+.rv-d p+p{margin-top:6px}
+.rv-d .fld input{width:100%}
 @media (max-width:640px){
+  .rv-d{padding:22px 20px 22px}
   .rv-q{padding:16px 16px 18px}
   .rv-t{grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
   .rv-t a{grid-column:2}

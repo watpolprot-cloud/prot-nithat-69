@@ -39,6 +39,7 @@
   ];
   var A = UI.store.get(KEY) || {}, Q = [];
   G.forEach(function (g) { g.q.forEach(function (q) { q.no = Q.length + 1; Q.push(q); }); });
+  function $(s) { return document.querySelector(s); }
   function ans(q) { var a = A[q.no] || {}; return a.v || (a.c ? OTHER : ''); }
 
   document.getElementById('list').innerHTML = G.map(function (g) {
@@ -49,8 +50,8 @@
         '<label class="vh" for="c' + q.no + '">ความเห็นข้อ ' + q.no + '</label><input type="text" id="c' + q.no + '" data-c="' + q.no + '" value="' + esc(a.c || '') + '" placeholder="รายละเอียดหรือความเห็นเพิ่ม (ถ้ามี)" autocomplete="off" maxlength="400"></div>';
     }).join('') + '</section>';
   }).join('') + '<section><h2>ข้อสังเกต</h2><p class="rv-p">แจ้งให้ทราบ ไม่ต้องตอบ</p><ul class="rv-n">' + NOTES.map(function (n) { return '<li>' + n + '</li>'; }).join('') + '</ul></section>' +
-    '<section><h2>ความเห็นอื่น</h2><label class="rv-p" for="more">หน้าตา ข้อความ หรือสิ่งที่อยากให้เพิ่ม</label><textarea id="more" rows="4" maxlength="2000">' + esc(A.more || '') + '</textarea></section>';
-  document.getElementById('copy').innerHTML = UI.icon('copy') + 'คัดลอกคำตอบ';
+    '<section><h2>ความเห็นอื่น</h2><label class="rv-p" for="more">หน้าตา ข้อความ หรือสิ่งที่อยากให้เพิ่ม</label><textarea id="more" rows="4" maxlength="2000">' + esc(A.more || '') + '</textarea>' +
+    '<p class="rv-copy"><button type="button" class="btn-text" data-a="copy">' + UI.icon('copy') + 'คัดลอกคำตอบเป็นข้อความ</button></p></section>';
 
   function text() {
     var L = ['ผลตรวจเว็บรับสมัครแข่งขัน พรตนิทรรศ 69'], left = [];
@@ -59,10 +60,56 @@
     if (left.length) L.push('', 'ยังไม่ได้ตอบ: ข้อ ' + left.join(', '));
     return L.join('\n');
   }
-  function count() { var n = Q.filter(ans).length; document.getElementById('count').textContent = n === Q.length ? 'ตอบครบ ' + n + ' ข้อแล้ว' : 'ตอบแล้ว ' + n + ' จาก ' + Q.length + ' ข้อ'; Q.forEach(function (q) { document.getElementById('q' + q.no).classList.toggle('done', !!ans(q)); }); }
-  function keep() { UI.store.set(KEY, A); count(); }
+  function left() { return Q.filter(function (q) { return !ans(q); }).map(function (q) { return q.no; }); }
+  function count() {
+    var n = Q.length - left().length, sent = A.sent && !A.edited;
+    $('#count').innerHTML = sent ? 'ส่งคำตอบแล้ว <small>' + UI.dateTime(A.sent) + '</small>' : A.sent ? 'แก้คำตอบแล้ว <small>ยังไม่ได้ส่งชุดใหม่</small>' : n === Q.length ? 'ตอบครบ ' + n + ' ข้อแล้ว' : 'ตอบแล้ว ' + n + ' จาก ' + Q.length + ' ข้อ';
+    $('#send').textContent = sent ? 'ส่งอีกครั้ง' : 'ส่งคำตอบ';
+    Q.forEach(function (q) { $('#q' + q.no).classList.toggle('done', !!ans(q)); });
+  }
+  function keep() { if (A.sent) A.edited = true; UI.store.set(KEY, A); count(); }
+
+  /* ---------- ส่งคำตอบเข้า Google Sheet แท็บ คำตอบหน้าตรวจ ---------- */
+  var nonce = '';
+  function dialog(html) {
+    close(); var o = document.createElement('div'); o.className = 'over';
+    o.innerHTML = '<div class="over-in rv-d" role="dialog" aria-modal="true" aria-labelledby="dh">' + html + '</div>'; document.body.appendChild(o);
+    var f = o.querySelector('input'); (f && !f.value ? f : o.querySelector('.btn-plum')).focus();
+  }
+  function close() { var o = $('.over'); if (o) { o.parentNode.removeChild(o); $('#send').focus(); } }
+  function ask() {
+    var no = left(), n = Q.length - no.length;
+    if (!n && !A.more) { UI.toast('ยังไม่ได้เลือกคำตอบ'); return; }
+    nonce = UI.uid();
+    dialog('<h2 id="dh">ส่งคำตอบ</h2><p>' + (no.length ? 'ตอบแล้ว ' + n + ' จาก ' + Q.length + ' ข้อ ยังไม่ได้ตอบข้อ ' + no.join(', ') + '</p><p>ส่งเท่าที่ตอบก่อนได้ แล้วกลับมาตอบเพิ่มและส่งอีกครั้ง' : 'ตอบครบทั้ง ' + n + ' ข้อแล้ว') + '</p>' +
+      '<form id="sf" novalidate><div class="fld"><label for="who">ชื่อผู้ตอบ</label><input type="text" id="who" autocomplete="name" maxlength="90" value="' + esc(A.who || '') + '"></div><div id="sEr" role="alert"></div>' +
+      '<div class="acts"><button type="submit" class="btn btn-plum">ส่งคำตอบ</button><button type="button" class="btn btn-line" data-a="close">กลับไปแก้</button></div></form>');
+  }
+  function fail(m, copy) { $('#sEr').innerHTML = '<p class="er">' + UI.icon('alert') + '<span>' + esc(m) + '</span></p>' + (copy ? '<button type="button" class="btn-text" data-a="copy">' + UI.icon('copy') + 'คัดลอกคำตอบไปส่งทาง LINE แทน</button>' : ''); }
+  function rows() {
+    var L = Q.filter(ans).map(function (q) { var a = A[q.no], v = ans(q); return { no: q.no, t: q.t, v: v, c: a.c || '', same: !q.x && v === q.o[0] }; });
+    return A.more ? L.concat({ t: 'ความเห็นอื่น', v: '', c: A.more }) : L;
+  }
+  function send() {
+    var who = UI.clean($('#who').value), b = $('#sf .btn-plum');
+    if (who.length < 2) { fail('กรอกชื่อผู้ตอบ'); $('#who').focus(); return; }
+    A.who = who; UI.store.set(KEY, A); b.classList.add('busy'); $('#sEr').innerHTML = '<p class="help">กำลังส่งคำตอบ</p>';
+    var L = rows(), was = JSON.stringify(L);
+    UI.api('review', { name: who, answers: L, nonce: nonce }).then(function (r) {
+      A.sent = r.at; A.edited = JSON.stringify(rows()) !== was; UI.store.set(KEY, A); count();
+      if (!$('#sf')) { UI.toast('ส่งคำตอบแล้ว'); return; }
+      dialog('<h2 id="dh" class="ok">ส่งคำตอบแล้ว</h2><p>ผู้ดูแลเว็บจะปรับเว็บตามคำตอบชุดนี้ ถ้าต้องการเปลี่ยนคำตอบ แก้ในหน้านี้แล้วกดส่งอีกครั้งได้</p><div class="acts"><button type="button" class="btn btn-plum" data-a="close">ปิด</button><a class="btn btn-line" href="./">ดูหน้าเว็บ</a></div>');
+    }, function (e) { if (!$('#sf')) { UI.toast(e.message); return; } b.classList.remove('busy'); fail(e.message, true); });
+  }
+
   document.addEventListener('change', function (ev) { var m = /^r(\d+)$/.exec(ev.target.name || ''); if (!m) return; (A[m[1]] = A[m[1]] || {}).v = ev.target.value; if (ev.target.value === OTHER) document.getElementById('c' + m[1]).focus(); keep(); });
   document.addEventListener('input', function (ev) { var c = ev.target.getAttribute('data-c'); if (c) (A[c] = A[c] || {}).c = UI.clean(ev.target.value); else if (ev.target.id === 'more') A.more = ev.target.value.trim(); else return; keep(); });
-  document.getElementById('copy').addEventListener('click', function () { UI.copy(text(), 'คัดลอกแล้ว นำไปวางใน LINE ได้เลย'); });
+  document.addEventListener('submit', function (ev) { if (ev.target.id === 'sf') { ev.preventDefault(); send(); } });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-a]'), a = b && b.getAttribute('data-a');
+    if (a === 'copy') UI.copy(text(), 'คัดลอกแล้ว นำไปวางใน LINE ได้เลย'); else if (a === 'close') close();
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') close(); });
+  $('#send').addEventListener('click', ask);
   count();
 })();
